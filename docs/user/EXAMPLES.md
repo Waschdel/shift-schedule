@@ -39,6 +39,40 @@ columns:
     modify: x || "Free"
 ```
 
+### The table with coloured rows
+
+The same card with shifts in red, free days in green and weekends in bold. The colours are under `css`:
+
+```yaml
+type: custom:flex-table-card
+title: Shifts
+entities:
+  - sensor.alex_upcoming_shifts
+css:
+  "tbody tr:has(.shift)": "color: red;"
+  "tbody tr:has(.free)": "color: green;"
+  "tbody tr:has(.weekend)": "font-weight: bold;"
+columns:
+  - name: Date
+    data: days
+    modify: >-
+      "<span class='" + (x.shift ? "shift" : "free")
+      + (new Date(x.date + "T12:00").getDay() % 6 ? "" : " weekend") + "'>"
+      + x.date.slice(8, 10) + "." + x.date.slice(5, 7) + ".</span>"
+  - name: Weekday
+    data: days.date
+    modify: >-
+      new Date(x + "T12:00").toLocaleDateString(undefined, {weekday: "long"})
+  - name: Start
+    data: days.start
+    modify: 'x ? x.slice(11, 16) : "Free"'
+  - name: End
+    data: days.end
+    modify: 'x ? x.slice(11, 16) : ""'
+```
+
+The weekday follows the browser's language. To fix it, replace `undefined` with a language code such as `"de-DE"`.
+
 ### Today and tomorrow
 
 ```yaml
