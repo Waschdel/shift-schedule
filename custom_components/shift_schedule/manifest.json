@@ -1,0 +1,17 @@
+{
+  "domain": "shift_schedule",
+  "name": "Shift Schedule",
+  "categories": [
+    "productivity_information.calendars_todos"
+  ],
+  "codeowners": [
+    "@Waschdel"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/Waschdel/shift-schedule",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Waschdel/shift-schedule/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

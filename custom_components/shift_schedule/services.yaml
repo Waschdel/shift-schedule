@@ -1,0 +1,85 @@
+# yaml-language-server: $schema=../../schemas/yaml/services_schema.yaml
+# The names and descriptions here are only the fallback shown when a translation is
+# missing; users see services.<action>.* from translations/en.json.
+
+set_shifts:
+  name: Set shifts
+  description: Enters one shift per day, starting on a given day, and replaces the shifts already planned on those days.
+  fields:
+    config_entry_id:
+      name: Schedule
+      description: The schedule to change.
+      required: true
+      example: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
+      selector:
+        config_entry:
+          integration: shift_schedule
+    start_date:
+      name: First day
+      description: The day the first entry is for. Today if left empty.
+      example: "2027-01-04"
+      selector:
+        date:
+    shifts:
+      name: Shifts
+      description: One entry per day, as times, as the code of a shift type, or as a dash for a day without a shift.
+      required: true
+      example: 06:00-14:00, 06:00-14:00, 22:00-06:00, -
+      selector:
+        text:
+          multiline: true
+
+delete_shifts:
+  name: Delete shifts
+  description: Deletes all shifts that start in a range of days.
+  fields:
+    config_entry_id:
+      name: Schedule
+      description: The schedule to change.
+      required: true
+      example: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
+      selector:
+        config_entry:
+          integration: shift_schedule
+    start_date:
+      name: First day
+      description: The first day to clear.
+      required: true
+      example: "2027-01-04"
+      selector:
+        date:
+    end_date:
+      name: Last day
+      description: The last day to clear. Only the first day is cleared if left empty.
+      example: "2027-01-10"
+      selector:
+        date:
+
+get_shifts:
+  name: Get shifts
+  description: Returns the shifts of the next days.
+  fields:
+    config_entry_id:
+      name: Schedule
+      description: The schedule to read.
+      required: true
+      example: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
+      selector:
+        config_entry:
+          integration: shift_schedule
+    start_date:
+      name: First day
+      description: The first day to return. Today if left empty.
+      example: "2027-01-04"
+      selector:
+        date:
+    days:
+      name: Number of days
+      description: How many days to return, including the first one.
+      default: 7
+      example: 7
+      selector:
+        number:
+          min: 1
+          max: 366
+          mode: box

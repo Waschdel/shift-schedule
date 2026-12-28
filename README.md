@@ -43,38 +43,12 @@ AI tools help build this. Deciding what goes in and keeping it working still tak
 
 ## ✨ Features
 
-- **Easy Setup**: Simple configuration through the UI - no YAML required
-- **Air Quality Monitoring**: Track AQI and PM2.5 levels in real-time
-- **Filter Management**: Monitor filter life and get replacement alerts
-- **Smart Control**: Adjust fan speed, target humidity, and operating modes
-- **Child Lock**: Safety feature to prevent accidental changes
-
-<details>
-<summary><strong>Setup and maintenance features</strong></summary>
-
-- **Diagnostic Info**: View filter life, runtime hours, and device statistics
-- **Reconfigurable**: Change credentials anytime without removing the integration
-- **Options Flow**: Choose when the filter replacement warning turns on
-- **Custom Actions**: Advanced control with built-in actions
-
-</details>
-
-**This integration will set up the following platforms.**
-
-| Platform        | Description                                              |
-| --------------- | -------------------------------------------------------- |
-| `sensor`        | Air quality index (AQI), PM2.5, filter life, and runtime |
-| `binary_sensor` | API connection status and filter replacement alert       |
-| `switch`        | Child lock and LED display controls                      |
-| `select`        | Fan speed selection (Low/Medium/High/Auto)               |
-| `number`        | Target humidity setting (30-80%)                         |
-| `button`        | Reset filter timer after replacement                     |
-| `fan`           | Air purifier fan control with speed settings             |
-
-> [!TIP]
-> **Interactive Demo:** The entities are interconnected for demonstration.
-> Press the **Reset Filter Timer** button to see **Filter Life Remaining** update to 100%.
-> Changing the **Air Purifier** fan speed syncs the **Fan Speed** select, and vice versa.
+- **Enter shifts as times**: `06:00-14:00, 06:00-14:00, 22:00-06:00, -` plans four days at once
+- **Editable calendar**: See, add, change, and delete shifts in the Home Assistant calendar
+- **Sensors for automations**: Today's and tomorrow's shift, the start of the next shift, and whether a shift is running
+- **Optional shift types**: Give recurring times a short code like `F`
+- **One schedule per person**: Add the integration once for each person
+- **Local**: Shifts are stored in Home Assistant, nothing leaves it
 
 <!-- ha-marketplace:exclude-start -->
 
@@ -116,13 +90,7 @@ Click the button below to open the configuration dialog:
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=shift_schedule)
 
-Follow the setup wizard:
-
-1. Enter your username
-2. Enter your password
-3. Click Submit
-
-That's it! The integration will start loading your data.
+Enter a name, for example the name of the person, and select **Submit**.
 
 #### Option 2: Manual Configuration
 
@@ -131,177 +99,69 @@ That's it! The integration will start loading your data.
 3. Search for "Shift Schedule"
 4. Follow the same setup steps as Option 1
 
-### Step 3: Adjust Settings (Optional)
+### Step 3: Enter your shifts
 
-After setup, you can adjust options:
-
-1. Go to **Settings** → **Devices & Services**
-2. Find **Shift Schedule**
-3. Click **Configure** to adjust:
-   - Update interval (how often to refresh data)
-   - Enable debug logging
-
-You can also **Reconfigure** your credentials anytime without removing the integration.
-
-### Step 4: Start Using!
-
-The integration creates several entities for your air purifier:
-
-- **Sensors**: Air quality index, PM2.5 levels, filter life remaining, total runtime
-- **Binary Sensors**: API connection status, filter replacement alert
-- **Switches**: Child lock, LED display control
-- **Select**: Fan speed (Low/Medium/High/Auto)
-- **Number**: Target humidity (30-80%)
-- **Button**: Reset filter timer
-- **Fan**: Air purifier fan control
-
-Find all entities in **Settings** → **Devices & Services** → **Shift Schedule** → click on the device.
+Open the calendar, or use the **Set shifts** action under **Settings** → **Tools** → **Actions**. Both are described
+in [Entering shifts](#entering-shifts).
 
 <!-- ha-marketplace:exclude-end -->
 
-## Available Entities
+## Entering shifts
 
-### Sensors
+### Several days at once
 
-- **Air Quality Index (AQI)**: Real-time air quality measurement (0-500 scale)
-  - Includes air quality category (Good/Moderate/Unhealthy/etc.)
-  - Health recommendations based on current AQI
-- **PM2.5**: Fine particulate matter concentration in µg/m³
-- **Filter Life Remaining** (Diagnostic): Shows remaining filter life as percentage
-- **Total Runtime** (Diagnostic): Total operating hours of the device
-
-### Binary Sensors
-
-- **API Connection**: Shows whether the connection to the API is active
-  - On: Connected and receiving data
-  - Off: Connection lost or authentication failed
-  - Shows update interval and API endpoint information
-- **Filter Replacement Needed**: Alerts when filter needs replacement
-  - Shows estimated days remaining
-  - Turns on when filter life is low
-
-### Switches
-
-- **Child Lock**: Prevents accidental button presses on the device
-  - Icon changes based on state (locked/unlocked)
-- **LED Display**: Enable/disable the LED display
-  - Disabled by default - enable in entity settings if needed
-
-### Select
-
-- **Fan Speed**: Choose from Low, Medium, High, or Auto
-  - Icon changes dynamically based on selected speed
-  - Auto mode adjusts speed based on air quality
-  - Syncs bidirectionally with the Air Purifier fan entity
-
-### Number
-
-- **Target Humidity**: Set desired humidity level (30-80%)
-  - Adjustable in 5% increments
-  - Displayed as a slider in the UI
-
-### Button
-
-- **Reset Filter Timer**: Reset the filter life to 100%
-  - Press to reset after replacing the filter
-  - Instantly updates the Filter Life Remaining sensor
-
-### Fan
-
-- **Air Purifier**: Control the air purifier fan speed and power
-  - Three speed levels: Low, Medium, High
-  - Syncs bidirectionally with the Fan Speed select entity
-  - Turn on/off functionality
-
-## Custom Actions
-
-The integration provides actions for advanced automation:
-
-### `shift_schedule.your_action_name`
-
-Perform a custom action (customize this for your needs).
-
-<details>
-<summary><strong>Example</strong></summary>
+The `shift_schedule.set_shifts` action takes one entry per day, starting on `start_date`, or today if you leave it out:
 
 ```yaml
-action: shift_schedule.your_action_name
+action: shift_schedule.set_shifts
 data:
-  # Add your parameters here
+  config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A # the action editor lets you pick it
+  start_date: "2027-01-04"
+  shifts: 06:00-14:00, 06:00-14:00, 22:00-06:00, -
 ```
 
-</details>
+- An entry is a time range (`06:00-14:00` or `6-14`), the code or name of a shift type, or `-` for a day without a shift.
+- Separate entries with commas, spaces, or line breaks.
+- An end that is not after the start is on the next day.
+- The action replaces the shifts that start on the entered days. Other days stay as they are.
 
-### `shift_schedule.refresh_data`
+### In the calendar
 
-Manually refresh data from the API without waiting for the update interval.
+- **With times**: Create an event from the start to the end of the shift. The title becomes the name of the shift.
+- **All day**: Use the times or a shift type as the title, for example `06:00-14:00`. An event over several days
+  becomes one shift per day.
 
-<details>
-<summary><strong>Example</strong></summary>
+Repeating events are not supported yet.
 
-```yaml
-action: shift_schedule.refresh_data
-data:
-  config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A # your config entry; the action editor lets you pick it
-```
+### Shift types (optional)
 
-</details>
+Under **Configure**, you can give recurring times a code and a name, for example `F`, `Früh`, 06:00 to 14:00. You can
+then type `F F -` instead of the times. Changing a shift type does not change shifts you already entered.
 
-Use these actions in automations or scripts for more control.
+## Entities
 
-## Configuration Options
+| Entity                           | State                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| `calendar.<name>`                | On during a shift; holds all shifts                                                         |
+| `sensor.<name>_shift_today`      | Name or times of the shift that starts today, or `no_shift`                                 |
+| `sensor.<name>_shift_tomorrow`   | The same for tomorrow                                                                       |
+| `sensor.<name>_next_shift_start` | Date and time the next shift starts                                                         |
+| `sensor.<name>_upcoming_shifts`  | Number of shifts in the next days; the `days` attribute lists every day, free ones included |
+| `binary_sensor.<name>_working`   | On while a shift is running                                                                 |
 
-### During Setup
+A night shift belongs to the day it starts on. The sensors carry the start and end of the shift as attributes.
 
-| Name     | Required | Description           |
-| -------- | -------- | --------------------- |
-| Username | Yes      | Your account username |
-| Password | Yes      | Your account password |
+## Actions
 
-### After Setup (Options)
+| Action                         | What it does                                                        |
+| ------------------------------ | ------------------------------------------------------------------- |
+| `shift_schedule.set_shifts`    | Enters one shift per day and replaces those days                    |
+| `shift_schedule.delete_shifts` | Deletes the shifts from `start_date` to `end_date`                  |
+| `shift_schedule.get_shifts`    | Returns the shifts of the next `days` days (7 by default) as a list |
 
-You can change these anytime by clicking **Configure**:
-
-| Name             | Default | Description                |
-| ---------------- | ------- | -------------------------- |
-| Update Interval  | 1 hour  | How often to refresh data  |
-| Enable Debugging | Off     | Enable extra debug logging |
+Automation and dashboard examples: [`docs/user/EXAMPLES.md`](docs/user/EXAMPLES.md).
 
 ## Troubleshooting
-
-### Authentication Issues
-
-#### Reauthentication
-
-If your credentials expire or change, Home Assistant will automatically prompt you to reauthenticate:
-
-1. Go to **Settings** → **Devices & Services**
-2. Look for **"Action Required"** or **"Configuration Required"** message on the integration
-3. Click **"Reconfigure"** or follow the prompt
-4. Enter your updated credentials
-5. Click Submit
-
-The integration will automatically resume normal operation with the new credentials.
-
-#### Manual Credential Update
-
-You can also update credentials at any time without waiting for an error:
-
-1. Go to **Settings** → **Devices & Services**
-2. Find **Shift Schedule**
-3. Click the **3 dots menu** → **Reconfigure**
-4. Enter new username/password
-5. Click Submit
-
-#### Connection Status
-
-Monitor your connection status with the **API Connection** binary sensor:
-
-- **On** (Connected): Integration is receiving data normally
-- **Off** (Disconnected): Connection lost or authentication failed
-  - Check the binary sensor attributes for diagnostic information
-  - Verify credentials if authentication failed
-  - Check network connectivity
 
 ### Enable Debug Logging
 
@@ -326,26 +186,6 @@ logger:
 2. Open the **3 dots menu** and select **Download diagnostics**
 
 </details>
-
-### Common Issues
-
-#### Authentication Errors
-
-If you receive authentication errors:
-
-1. Verify your username and password are correct
-2. Check that your account has the necessary permissions
-3. Wait for the automatic reauthentication prompt, or manually reconfigure
-4. Check the API Connection binary sensor for status
-
-#### Device Not Responding
-
-If your device is not responding:
-
-1. Check the **API Connection** binary sensor - it should be "On"
-2. Check your network connection
-3. Verify the device is powered on
-4. Check the integration diagnostics (see **Download diagnostics** above)
 
 <!-- ha-marketplace:exclude-start -->
 

@@ -1,0 +1,195 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Lege pro Person einen Schichtplan an. Die Schichten trägst du danach im Kalender oder mit der Aktion „Schichten eintragen“ ein.",
+        "data": {
+          "name": "Name"
+        },
+        "data_description": {
+          "name": "Wessen Schichtplan das ist, zum Beispiel der Name der Person. So heißt dann auch der Kalender."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Gib einen Namen ein."
+    },
+    "abort": {
+      "already_configured": "Es gibt bereits einen Schichtplan mit diesem Namen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Einstellungen",
+        "description": "Schichtarten sind optional. Damit kannst du wiederkehrende Zeiten über ein kurzes Kürzel eintragen. Bereits eingetragene Schichten behalten ihre Zeiten, wenn du eine Schichtart änderst.",
+        "data": {
+          "days_ahead": "Tage im Plan",
+          "shift_types": "Schichtarten"
+        },
+        "data_description": {
+          "days_ahead": "Wie viele Tage der Sensor „Nächste Schichten“ auflistet, einschließlich heute.",
+          "shift_types": "Jede Schichtart hat ein Kürzel wie F, einen Namen wie Früh sowie Beginn und Ende. Liegt das Ende nicht nach dem Beginn, gilt es für den nächsten Tag."
+        }
+      }
+    },
+    "error": {
+      "duplicate_shift_type": "Jedes Kürzel und jeder Name darf nur einmal vorkommen.",
+      "invalid_code": "Ein Kürzel darf nicht leer sein, keine Leerzeichen, Kommas oder Semikolons enthalten und nicht wie eine Zeitspanne oder ein Strich aussehen.",
+      "invalid_name": "Ein Name darf nicht leer sein und nicht wie eine Zeitspanne oder ein Strich aussehen."
+    }
+  },
+  "selector": {
+    "shift_type": {
+      "fields": {
+        "code": {
+          "name": "Kürzel",
+          "description": "Kurzer Text, den du für diese Schicht eintippst, zum Beispiel F."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Wird im Kalender und in den Sensoren angezeigt."
+        },
+        "start": {
+          "name": "Beginn"
+        },
+        "end": {
+          "name": "Ende"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "all_day_without_times": {
+      "message": "Ein ganztägiger Termin braucht als Titel die Zeiten der Schicht, zum Beispiel 06:00-14:00, oder das Kürzel oder den Namen einer Schichtart."
+    },
+    "empty_plan": {
+      "message": "Gib mindestens einen Tag ein."
+    },
+    "end_before_start": {
+      "message": "Der letzte Tag darf nicht vor dem ersten Tag liegen."
+    },
+    "invalid_shift": {
+      "message": "„{entry}“ ist keine Schicht. Verwende Zeiten wie 06:00-14:00, das Kürzel einer Schichtart oder einen Strich für einen Tag ohne Schicht."
+    },
+    "recurring_not_supported": {
+      "message": "Wiederkehrende Termine werden nicht unterstützt. Trage jede Schicht an ihrem Tag ein oder verwende einen ganztägigen Termin über mehrere Tage."
+    },
+    "shift_not_found": {
+      "message": "Diese Schicht gibt es nicht mehr."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "working": {
+        "name": "Arbeitet gerade"
+      }
+    },
+    "sensor": {
+      "next_shift_start": {
+        "name": "Nächster Schichtbeginn",
+        "state_attributes": {
+          "shift": {
+            "name": "Schicht"
+          },
+          "shift_end": {
+            "name": "Ende"
+          }
+        }
+      },
+      "shift_today": {
+        "name": "Schicht heute",
+        "state": {
+          "no_shift": "Keine Schicht"
+        },
+        "state_attributes": {
+          "shift_start": {
+            "name": "Beginn"
+          },
+          "shift_end": {
+            "name": "Ende"
+          }
+        }
+      },
+      "shift_tomorrow": {
+        "name": "Schicht morgen",
+        "state": {
+          "no_shift": "Keine Schicht"
+        },
+        "state_attributes": {
+          "shift_start": {
+            "name": "Beginn"
+          },
+          "shift_end": {
+            "name": "Ende"
+          }
+        }
+      },
+      "upcoming_shifts": {
+        "name": "Nächste Schichten",
+        "state_attributes": {
+          "days": {
+            "name": "Tage"
+          }
+        },
+        "unit_of_measurement": "Schichten"
+      }
+    }
+  },
+  "services": {
+    "delete_shifts": {
+      "name": "Schichten löschen",
+      "description": "Löscht alle Schichten, die in einem Zeitraum beginnen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Schichtplan",
+          "description": "Der Schichtplan, der geändert wird."
+        },
+        "start_date": {
+          "name": "Erster Tag",
+          "description": "Der erste Tag, der geleert wird."
+        },
+        "end_date": {
+          "name": "Letzter Tag",
+          "description": "Der letzte Tag, der geleert wird. Ohne Angabe wird nur der erste Tag geleert."
+        }
+      }
+    },
+    "get_shifts": {
+      "name": "Schichten abrufen",
+      "description": "Gibt die Schichten der nächsten Tage zurück.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Schichtplan",
+          "description": "Der Schichtplan, der gelesen wird."
+        },
+        "start_date": {
+          "name": "Erster Tag",
+          "description": "Der erste Tag, der zurückgegeben wird. Ohne Angabe heute."
+        },
+        "days": {
+          "name": "Anzahl der Tage",
+          "description": "Wie viele Tage zurückgegeben werden, einschließlich des ersten."
+        }
+      }
+    },
+    "set_shifts": {
+      "name": "Schichten eintragen",
+      "description": "Trägt ab einem bestimmten Tag eine Schicht pro Tag ein und ersetzt die an diesen Tagen bereits geplanten Schichten.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Schichtplan",
+          "description": "Der Schichtplan, der geändert wird."
+        },
+        "start_date": {
+          "name": "Erster Tag",
+          "description": "Der Tag, für den der erste Eintrag gilt. Ohne Angabe heute."
+        },
+        "shifts": {
+          "name": "Schichten",
+          "description": "Ein Eintrag pro Tag, getrennt durch Kommas, Leerzeichen oder Zeilenumbrüche: Zeiten wie 06:00-14:00, das Kürzel einer Schichtart oder ein Strich für einen Tag ohne Schicht."
+        }
+      }
+    }
+  }
+}

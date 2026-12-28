@@ -1,159 +1,95 @@
 # Examples
 
-This page provides ready-to-use examples for automations, dashboards, and blueprints
-with the Shift Schedule custom integration.
+The examples use a schedule named "Alex". Replace the entity IDs and the `config_entry_id` with your own.
 
-Replace entity IDs like `sensor.device_name_*` with your actual entity IDs after
-setting up the integration.
+## Dashboard
 
-## Automations
-
-### Notify when a sensor exceeds a threshold
+### The next days as a list
 
 ```yaml
-automation:
-  - alias: "Alert when sensor is high"
-    trigger:
-      - trigger: numeric_state
-        entity_id: sensor.device_name_air_quality
-        above: 100
-    action:
-      - action: notify.notify
-        data:
-          title: "Air quality alert"
-          message: "Sensor value exceeded 100!"
+type: calendar
+initial_view: listWeek
+entities:
+  - calendar.alex
 ```
 
-### Turn on a switch when connectivity is lost
+### The next days as a table, free days included
+
+This uses the custom [flex-table-card](https://github.com/custom-cards/flex-table-card), which you install separately:
 
 ```yaml
-automation:
-  - alias: "React to connectivity loss"
-    trigger:
-      - trigger: state
-        entity_id: binary_sensor.device_name_connectivity
-        to: "off"
-        for:
-          minutes: 5
-    action:
-      - action: switch.turn_off
-        target:
-          entity_id: switch.device_name_switch
+type: custom:flex-table-card
+title: Shifts
+entities:
+  - sensor.alex_upcoming_shifts
+columns:
+  - name: Day
+    data: days.date
+    modify: >-
+      new Date(x + "T12:00").toLocaleDateString(undefined,
+      {weekday: "short", day: "2-digit", month: "2-digit"})
+  - name: Start
+    data: days.start
+    modify: 'x ? x.slice(11, 16) : ""'
+  - name: End
+    data: days.end
+    modify: 'x ? x.slice(11, 16) : ""'
+  - name: Shift
+    data: days.shift
+    modify: x || "Free"
 ```
 
-### Call a service action on schedule
-
-```yaml
-automation:
-  - alias: "Refresh the data every morning"
-    trigger:
-      - trigger: time
-        at: "03:00:00"
-    action:
-      - action: shift_schedule.refresh_data
-        data:
-          config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
-```
-
-### Use a blueprint for threshold alerts
-
-Save this as a blueprint file and import it in Home Assistant:
-
-```yaml
-blueprint:
-  name: Shift Schedule — Threshold Alert
-  description: Send a notification when a sensor exceeds a configurable threshold.
-  domain: automation
-  input:
-    sensor_entity:
-      name: Sensor
-      selector:
-        entity:
-          domain: sensor
-          integration: shift_schedule
-    threshold:
-      name: Threshold value
-      selector:
-        number:
-          min: 0
-          max: 1000
-    notify_target:
-      name: Notification service
-      default: notify.notify
-      selector:
-        text:
-
-trigger:
-  - trigger: numeric_state
-    entity_id: !input sensor_entity
-    above: !input threshold
-
-action:
-  - action: !input notify_target
-    data:
-      message: >-
-        {{ state_attr(trigger.entity_id, 'friendly_name') }}
-        exceeded {{ threshold }} (current value: {{ trigger.to_state.state }}).
-```
-
-## Dashboard Cards
-
-### Sensor value card
-
-```yaml
-type: sensor
-entity: sensor.device_name_air_quality
-name: Air Quality
-graph: line
-```
-
-### Device summary — entities card
+### Today and tomorrow
 
 ```yaml
 type: entities
-title: My Device
 entities:
-  - entity: sensor.device_name_air_quality
-    name: Air Quality
-  - entity: binary_sensor.device_name_connectivity
-    name: Connected
-  - entity: binary_sensor.device_name_filter
-    name: Filter Status
-  - entity: switch.device_name_switch
-    name: Power
-  - entity: select.device_name_fan_speed
-    name: Fan Speed
-  - entity: number.device_name_threshold
-    name: Threshold
+  - sensor.alex_shift_today
+  - sensor.alex_shift_tomorrow
+  - sensor.alex_next_shift_start
+  - binary_sensor.alex_working
 ```
 
-### Status badge — multiple entities
+## Automations
+
+### Wake-up light 60 minutes before the shift
 
 ```yaml
-type: glance
-title: Device Status
-entities:
-  - entity: binary_sensor.device_name_connectivity
-    name: Online
-  - entity: sensor.device_name_air_quality
-    name: Air Quality
-  - entity: binary_sensor.device_name_filter
-    name: Filter
-show_state: true
+alias: Wake-up light before the shift
+triggers:
+  - trigger: calendar
+    entity_id: calendar.alex
+    event: start
+    offset: "-1:00:00"
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.bedroom
 ```
 
-### History graph
+### Send the shifts of the next 7 days every Sunday
 
 ```yaml
-type: history-graph
-title: Air Quality (last 24 h)
-entities:
-  - entity: sensor.device_name_air_quality
-hours_to_show: 24
+alias: Weekly shift overview
+triggers:
+  - trigger: time
+    at: "18:00:00"
+    weekday: sun
+actions:
+  - action: shift_schedule.get_shifts
+    data:
+      config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
+      days: 7
+    response_variable: plan
+  - action: notify.notify
+    data:
+      message: >-
+        {% for shift in plan.shifts %}
+        {{ as_datetime(shift.start).strftime('%d.%m. %H:%M') }} - {{ as_datetime(shift.end).strftime('%H:%M') }}
+        {% endfor %}
 ```
 
 ## Related Documentation
 
-- [Configuration Reference](./CONFIGURATION.md) - All configuration options
+- [Configuration Reference](./CONFIGURATION.md) - All options and actions
 - [Getting Started](./GETTING_STARTED.md) - Installation and initial setup
-- [GitHub Issues](https://github.com/Waschdel/shift-schedule/issues) - Report problems

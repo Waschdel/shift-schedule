@@ -1,0 +1,48 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "working": {
+        "default": "mdi:briefcase-off-outline",
+        "state": {
+          "on": "mdi:briefcase-clock"
+        }
+      }
+    },
+    "calendar": {
+      "shifts": {
+        "default": "mdi:calendar-clock"
+      }
+    },
+    "sensor": {
+      "shift_today": {
+        "default": "mdi:calendar-today",
+        "state": {
+          "no_shift": "mdi:calendar-blank"
+        }
+      },
+      "shift_tomorrow": {
+        "default": "mdi:calendar-arrow-right",
+        "state": {
+          "no_shift": "mdi:calendar-blank"
+        }
+      },
+      "next_shift_start": {
+        "default": "mdi:clock-start"
+      },
+      "upcoming_shifts": {
+        "default": "mdi:calendar-multiselect"
+      }
+    }
+  },
+  "services": {
+    "delete_shifts": {
+      "service": "mdi:calendar-remove"
+    },
+    "get_shifts": {
+      "service": "mdi:calendar-search"
+    },
+    "set_shifts": {
+      "service": "mdi:calendar-edit"
+    }
+  }
+}
