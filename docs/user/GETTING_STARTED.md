@@ -1,19 +1,18 @@
-# Getting Started with Integration Blueprint
+# Getting Started with Shift Schedule
 
-This guide will help you install and set up the Integration Blueprint custom integration for Home Assistant.
+This guide will help you install and set up the Shift Schedule custom integration for Home Assistant.
 
 ## Prerequisites
 
 - Home Assistant 2026.12.0 or newer
-- Network connectivity to [external service/device]
 
 ## Installation
 
 ### Via the Marketplace (recommended)
 
 1. Go to **Settings** → **Marketplace**
-2. Add this repository as a custom repository: `https://github.com/jpawlowski/ha-integration-blueprint`, category "Integration". The Marketplace asks you to connect a GitHub account for repositories outside its catalog.
-3. Open "Integration Blueprint" and click "Download"
+2. Add this repository as a custom repository: `https://github.com/Waschdel/shift-schedule`, category "Integration". The Marketplace asks you to connect a GitHub account for repositories outside its catalog.
+3. Open "Shift Schedule" and click "Download"
 
 A restart is not needed for the first installation; updates and removal ask for one.
 
@@ -21,8 +20,8 @@ An installation made through HACS earlier carries over to the Marketplace on its
 
 ### Manual Installation
 
-1. Download `ha_integration_domain.zip` from the [latest release](https://github.com/jpawlowski/ha-integration-blueprint/releases)
-2. Unpack it into a new folder `custom_components/ha_integration_domain/` in your Home Assistant configuration directory; its files are at the root of the archive
+1. Download `shift_schedule.zip` from the [latest release](https://github.com/Waschdel/shift-schedule/releases)
+2. Unpack it into a new folder `custom_components/shift_schedule/` in your Home Assistant configuration directory; its files are at the root of the archive
 3. Restart Home Assistant
 
 ## Initial Setup
@@ -31,132 +30,22 @@ After installation, add the integration:
 
 1. Go to **Settings** → **Devices & Services**
 2. Click **+ Add Integration**
-3. Search for "Integration Blueprint"
-4. Follow the configuration steps:
+3. Search for "Shift Schedule"
+4. Enter a name, for example the name of the person, and select **Submit**
 
-### Step 1: Connection Information
+Repeat this for every person who has a schedule.
 
-Enter the required connection details:
+## Enter your first shifts
 
-- **Host/IP Address:** The hostname or IP address of your device/service
-- **API Key/Token:** Your authentication credentials (if applicable)
-- **Port:** Connection port (default: 8080)
+1. Go to **Settings** → **Tools** → **Actions** and choose **Shift Schedule: Set shifts**
+2. Pick your schedule and the first day
+3. Enter one entry per day, for example `06:00-14:00, 06:00-14:00, 22:00-06:00, -`
+4. Select **Perform action**
 
-Click **Submit** to test the connection.
-
-### Step 2: Configuration Options
-
-Configure optional settings:
-
-- **Name:** Friendly name for this integration instance
-
-Click **Submit** to complete setup.
-
-## What Gets Created
-
-After successful setup, the integration creates:
-
-### Devices
-
-- **Device Name:** Main device representing your connected service/hardware
-  - Model information
-  - Software version
-  - Configuration URL (link to device web interface)
-
-### Entities
-
-The following entities are automatically created:
-
-#### Sensors
-
-- `sensor.<device_name>_<sensor_name>` - Descriptive sensor measurements
-- More sensors as applicable to your setup
-
-#### Binary Sensors
-
-- `binary_sensor.<device_name>_<sensor_name>` - On/off status indicators
-
-#### Switches
-
-- `switch.<device_name>_<switch_name>` - Controllable on/off switches
-
-#### Other Platforms
-
-Additional entities may be created depending on your device capabilities.
-
-## First Steps
-
-### Dashboard Cards
-
-Add entities to your dashboard:
-
-1. Go to your dashboard
-2. Click **Edit Dashboard** → **Add Card**
-3. Choose card type (e.g., "Entities", "Glance")
-4. Select entities from "Integration Blueprint"
-
-Example entities card:
-
-```yaml
-type: entities
-title: Integration Blueprint
-entities:
-  - sensor.device_name_sensor
-  - binary_sensor.device_name_connectivity
-  - switch.device_name_switch
-```
-
-### Automations
-
-Use the integration in automations:
-
-**Example - Trigger on sensor change:**
-
-```yaml
-automation:
-  - alias: "React to sensor value"
-    trigger:
-      - trigger: state
-        entity_id: sensor.device_name_sensor
-    action:
-      - action: notify.notify
-        data:
-          message: "Sensor changed to {{ trigger.to_state.state }}"
-```
-
-**Example - Control switch based on time:**
-
-```yaml
-automation:
-  - alias: "Turn on in morning"
-    trigger:
-      - trigger: time
-        at: "07:00:00"
-    action:
-      - action: switch.turn_on
-        target:
-          entity_id: switch.device_name_switch
-```
+The shifts are now in the calendar, where you can change them one by one. All ways to enter shifts are in
+[CONFIGURATION.md](./CONFIGURATION.md).
 
 ## Troubleshooting
-
-### Connection Failed
-
-If setup fails with connection errors:
-
-1. Verify the host/IP address is correct and reachable
-2. Check that the API key/token is valid
-3. Ensure no firewall is blocking the connection
-4. Check Home Assistant logs for detailed error messages
-
-### Entities Not Updating
-
-If entities show "Unavailable" or don't update:
-
-1. Check that the device/service is online
-2. Verify API credentials haven't expired
-3. Review logs: **Settings** → **System** → **Logs**
-4. Try reloading the integration
 
 ### Debug Logging
 
@@ -166,7 +55,7 @@ Enable debug logging to troubleshoot issues:
 logger:
   default: warning
   logs:
-    custom_components.ha_integration_domain: debug
+    custom_components.shift_schedule: debug
 ```
 
 Add this to `configuration.yaml`, restart, and reproduce the issue. Check logs for detailed information.
@@ -175,11 +64,11 @@ Add this to `configuration.yaml`, restart, and reproduce the issue. Check logs f
 
 - See [CONFIGURATION.md](./CONFIGURATION.md) for detailed configuration options
 - See [EXAMPLES.md](./EXAMPLES.md) for more automation examples
-- Report issues at [GitHub Issues](https://github.com/jpawlowski/ha-integration-blueprint/issues)
+- Report issues at [GitHub Issues](https://github.com/Waschdel/shift-schedule/issues)
 
 ## Support
 
 For help and discussion:
 
-- [GitHub Discussions](https://github.com/jpawlowski/ha-integration-blueprint/discussions)
+- [GitHub Discussions](https://github.com/Waschdel/shift-schedule/discussions)
 - [Home Assistant Community Forum](https://community.home-assistant.io/)

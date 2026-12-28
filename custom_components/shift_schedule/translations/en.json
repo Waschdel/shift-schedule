@@ -1,0 +1,201 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Create one schedule per person. You enter the shifts afterwards, in the calendar or with the \"Set shifts\" action.",
+        "data": {
+          "name": "Name"
+        },
+        "data_description": {
+          "name": "Whose schedule this is, for example the name of the person. It becomes the name of the calendar."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Enter a name."
+    },
+    "abort": {
+      "already_configured": "A schedule with this name already exists."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "description": "Shift types are optional. They let you enter recurring times with a short code. Shifts you already entered keep their times when you change a shift type.",
+        "data": {
+          "days_ahead": "Days in the plan",
+          "shift_types": "Shift types"
+        },
+        "data_description": {
+          "days_ahead": "How many days the \"Upcoming shifts\" sensor lists, including today.",
+          "shift_types": "Each shift type has a code like F, a name like Early, and its start and end time. An end that is not after the start is on the next day."
+        }
+      }
+    },
+    "error": {
+      "duplicate_shift_type": "Each code and each name can be used only once.",
+      "invalid_code": "A code must not be empty, contain spaces, commas, or semicolons, or look like a time, a time range, or a dash.",
+      "invalid_name": "A name must not be empty or look like a time, a time range, or a dash."
+    }
+  },
+  "selector": {
+    "shift_type": {
+      "fields": {
+        "code": {
+          "name": "Code",
+          "description": "Short text you type for this shift, like F."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Shown in the calendar and the sensors."
+        },
+        "start": {
+          "name": "Start"
+        },
+        "end": {
+          "name": "End"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "all_day_without_times": {
+      "message": "An all-day event needs a title with the times of the shift, like 06:00-14:00, or the code or name of a shift type."
+    },
+    "empty_entry": {
+      "message": "Entry {position} is empty. Use a dash for a day without a shift."
+    },
+    "empty_plan": {
+      "message": "Enter at least one day."
+    },
+    "end_before_start": {
+      "message": "The last day must not be before the first day."
+    },
+    "invalid_shift": {
+      "message": "\"{entry}\" is not a shift. Use times like 06:00-14:00, the code of a shift type, or a dash for a day without a shift."
+    },
+    "recurring_not_supported": {
+      "message": "Repeating events are not supported. Enter each shift on its own day, or use an all-day event that covers several days."
+    },
+    "shift_not_found": {
+      "message": "This shift no longer exists."
+    },
+    "skipped_by_clock_change": {
+      "message": "The shift on {date} would end before it starts, because the clocks go forward then. Enter times outside the skipped hour."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "working": {
+        "name": "Working"
+      }
+    },
+    "sensor": {
+      "next_shift_start": {
+        "name": "Next shift start",
+        "state_attributes": {
+          "shift": {
+            "name": "Shift"
+          },
+          "shift_end": {
+            "name": "End"
+          }
+        }
+      },
+      "shift_today": {
+        "name": "Shift today",
+        "state": {
+          "no_shift": "No shift"
+        },
+        "state_attributes": {
+          "shift_start": {
+            "name": "Start"
+          },
+          "shift_end": {
+            "name": "End"
+          }
+        }
+      },
+      "shift_tomorrow": {
+        "name": "Shift tomorrow",
+        "state": {
+          "no_shift": "No shift"
+        },
+        "state_attributes": {
+          "shift_start": {
+            "name": "Start"
+          },
+          "shift_end": {
+            "name": "End"
+          }
+        }
+      },
+      "upcoming_shifts": {
+        "name": "Upcoming shifts",
+        "state_attributes": {
+          "days": {
+            "name": "Days"
+          }
+        },
+        "unit_of_measurement": "shifts"
+      }
+    }
+  },
+  "services": {
+    "delete_shifts": {
+      "name": "Delete shifts",
+      "description": "Deletes all shifts that start in a range of days.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Schedule",
+          "description": "The schedule to change."
+        },
+        "start_date": {
+          "name": "First day",
+          "description": "The first day to clear."
+        },
+        "end_date": {
+          "name": "Last day",
+          "description": "The last day to clear. Only the first day is cleared if left empty."
+        }
+      }
+    },
+    "get_shifts": {
+      "name": "Get shifts",
+      "description": "Returns the shifts of the next days.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Schedule",
+          "description": "The schedule to read."
+        },
+        "start_date": {
+          "name": "First day",
+          "description": "The first day to return. Today if left empty."
+        },
+        "days": {
+          "name": "Number of days",
+          "description": "How many days to return, including the first one."
+        }
+      }
+    },
+    "set_shifts": {
+      "name": "Set shifts",
+      "description": "Enters one shift per day, starting on a given day, and replaces the shifts already planned on those days.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Schedule",
+          "description": "The schedule to change."
+        },
+        "start_date": {
+          "name": "First day",
+          "description": "The day the first entry is for. Today if left empty."
+        },
+        "shifts": {
+          "name": "Shifts",
+          "description": "One entry per day, separated by commas, spaces, or line breaks: times like 06:00-14:00, the code of a shift type, or a dash for a day without a shift."
+        }
+      }
+    }
+  }
+}

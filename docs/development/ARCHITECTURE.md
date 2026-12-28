@@ -1,32 +1,32 @@
 # Architecture Overview
 
-This document describes the technical architecture of the Integration Blueprint custom component for Home Assistant.
+This document describes the technical architecture of the Shift Schedule custom component for Home Assistant.
 
 ## Directory Structure
 
 ```text
-custom_components/ha_integration_domain/
+custom_components/shift_schedule/
 ├── __init__.py              # Integration setup and unload
 ├── config_flow.py           # Config flow entry point
 ├── const.py                 # Constants and configuration keys
 ├── coordinator/             # Data update coordinator package
-│   ├── __init__.py          # Exports IntegrationBlueprintDataUpdateCoordinator
+│   ├── __init__.py          # Exports ShiftScheduleDataUpdateCoordinator
 │   └── base.py              # Main coordinator class
 ├── data.py                  # Data classes and type definitions
 ├── diagnostics.py           # Diagnostic data for troubleshooting
 ├── entity/                  # Base entity package
-│   ├── __init__.py          # Exports IntegrationBlueprintEntity
+│   ├── __init__.py          # Exports ShiftScheduleEntity
 │   └── base.py              # Base entity class implementation
 ├── icons.json               # Entity and service action icons
 ├── manifest.json            # Integration metadata
-├── repairs.py               # Repair flows for fixing issues
 ├── services.yaml            # Service action definitions (legacy filename)
-├── api/                     # External API communication
-│   ├── __init__.py
-│   └── client.py            # API client implementation
+├── logic/                   # Shift model and computation, without Home Assistant
+│   ├── parser.py            # Reads typed plans such as `06:00-14:00, -`
+│   ├── schedule.py          # Current, next, today's and tomorrow's shift
+│   └── shift.py             # Shift and shift type
 ├── config_flow_handler/     # Config flow implementation
 │   ├── __init__.py          # Package exports
-│   ├── config_flow.py       # Main config flow (user, reauth, reconfigure)
+│   ├── config_flow.py       # Main config flow (user)
 │   ├── options_flow.py      # Options flow
 │   ├── schemas/             # probatio schemas
 │   │   ├── __init__.py      # Schema exports
@@ -34,10 +34,10 @@ custom_components/ha_integration_domain/
 │   │   └── options.py       # Options flow schemas
 │   └── validators/          # Input validation
 │       ├── __init__.py      # Validator exports
-│       └── credentials.py   # Credential validation
+│       └── shift_types.py   # Shift type validation
 ├── service_actions/         # Service action implementations
 │   ├── __init__.py          # Registration in async_setup()
-│   └── refresh_data.py      # The refresh_data handler
+│   └── shifts.py            # set_shifts, delete_shifts, get_shifts
 ├── translations/            # Localization files
 │   └── en.json              # English translations
 └── <platform>/              # Platform-specific implementations
@@ -49,9 +49,8 @@ custom_components/ha_integration_domain/
 [`AGENTS.md`](../../AGENTS.md) but do not exist until something needs them — an entity helper
 used by three or more entity classes, or an integration-wide utility.
 
-Two more appear only for integrations that need them: `logic/`, for a data model and computation that need no Home
-Assistant, and `coordinator/sources/`, for one adapter per source once the integration reads the same data from two
-or more sources. Both are designed so that code can leave the integration later without being restructured first:
+`api/` is absent because nothing is fetched. `coordinator/sources/` would hold one adapter per source once the integration reads the same data from two
+or more sources. Code in `logic/` can leave the integration later without being restructured first:
 see [Moving code into a library](#moving-code-into-a-library).
 
 ## Core Components
@@ -60,19 +59,20 @@ see [Moving code into a library](#moving-code-into-a-library).
 
 **Directory:** `coordinator/`
 
-The coordinator fetches the device state once per interval and hands the same payload to every
-entity, so no entity ever calls the API itself.
+The coordinator owns the shifts of one config entry and hands the same `Schedule` to every entity.
 
 **Core functionality:**
 
-- A fixed one-hour update interval (`UPDATE_INTERVAL`), chosen by the developer rather than the user
-- Translation of API client exceptions into `ConfigEntryAuthFailed` and `UpdateFailed`
-- Raising and clearing the repair issue for the deprecated API version
+- Loads the shifts from Home Assistant's storage (`.storage/shift_schedule.<entry_id>`) and saves every change
+- Recomputes the schedule when the shifts change, and at the next shift start, shift end, or local midnight
+- Translates calendar events and typed plans into shifts, with translated errors for what cannot be entered
 
-**Key class:** `IntegrationBlueprintDataUpdateCoordinator` (exported from `coordinator/__init__.py`)
+A shift is stored with its own start and end in UTC. A shift type is only a shortcut while entering, so changing one
+leaves existing shifts alone. A shift belongs to the local day it starts on.
 
-Retries and backoff are **not** implemented here. Home Assistant already retries `UpdateFailed`
-with exponential backoff, and failures are logged by Home Assistant, not by the coordinator.
+**Key class:** `ShiftScheduleDataUpdateCoordinator` (exported from `coordinator/__init__.py`)
+
+There is no polling: `update_interval` is `None`, and one timer waits for the next moment the result changes.
 
 **Design rationale:**
 
@@ -93,25 +93,9 @@ passes the result to `async_set_updated_data()`.
 Polling instead would recompute on a timer whether or not an input changed, and replacing the coordinator with the
 listener alone would leave every entity reaching for its own copy of the inputs.
 
-### API Client
-
-**Directory:** `api/`
-
-Handles all communication with external APIs or devices. Implements:
-
-- Async HTTP requests using `aiohttp`
-- Connection management and timeouts
-- Authentication handling
-- Error translation to custom exceptions
-
-It imports nothing from `homeassistant` or the rest of the integration, so it can become a library unchanged
-([Moving code into a library](#moving-code-into-a-library)).
-
-**Key class:** `IntegrationBlueprintApiClient`
-
 ### Logic
 
-**Directory:** `logic/` (only when the integration computes something)
+**Directory:** `logic/`
 
 The data model the coordinator hands to the entities, and every computation on it. No `homeassistant` import and no
 I/O, so it is tested without a running instance and can be shared with another integration as a library. The
@@ -135,7 +119,7 @@ is organized modularly to support complex flows without becoming monolithic.
 
 **Structure:**
 
-- `config_flow.py`: Main flow (user setup, reauth, reconfigure)
+- `config_flow.py`: Main flow (user setup)
 - `options_flow.py`: Options flow for post-setup configuration
 - `schemas/`: probatio schemas for all forms
 - `validators/`: Validation logic separated from flow logic
@@ -143,17 +127,15 @@ is organized modularly to support complex flows without becoming monolithic.
 **Supported flows:**
 
 - Initial user setup with validation
-- Options flow for the filter replacement threshold
-- Reauthentication flow for expired credentials
-- Reconfiguration of the stored credentials
+- Options flow for the shift types
 
 A subentry flow goes in `config_flow_handler/subentry_flow.py` when the integration grows to
 need one; see `haci-config-flow`.
 
 **Key classes:**
 
-- `IntegrationBlueprintConfigFlowHandler` (main flow)
-- `IntegrationBlueprintOptionsFlow` (options)
+- `ShiftScheduleConfigFlowHandler` (main flow)
+- `ShiftScheduleOptionsFlow` (options)
 
 ### Base Entity
 
@@ -166,7 +148,7 @@ Provides common functionality for all entities in the integration:
 - Coordinator integration
 - Availability tracking
 
-**Key class:** `IntegrationBlueprintEntity` (in `entity/base.py`)
+**Key class:** `ShiftScheduleEntity` (in `entity/base.py`)
 
 ## Platform Organization
 
@@ -181,7 +163,7 @@ Each platform (sensor, binary_sensor, switch, etc.) follows this pattern:
 Platform entities inherit from both:
 
 1. Home Assistant platform base (e.g., `SensorEntity`)
-2. `IntegrationBlueprintEntity` for common functionality
+2. `ShiftScheduleEntity` for common functionality
 
 ## Data Flow
 
@@ -192,7 +174,7 @@ Platform entities inherit from both:
          │
          ▼
 ┌─────────────────┐
-│   Coordinator   │ ← Fetches data from API every hour
+│   Coordinator   │ ← Loads shifts, recomputes on change
 └────────┬────────┘
          │
          ▼
@@ -204,7 +186,7 @@ Platform entities inherit from both:
     │                     │
     ▼                     ▼
 ┌─────────┐         ┌─────────┐
-│ Sensor  │         │ Switch  │ ← Entities read from coordinator
+│ Sensor  │         │Calendar │ ← Entities read from coordinator
 └─────────┘         └─────────┘
 ```
 
@@ -242,9 +224,9 @@ To add new functionality:
 
 ### Adding a New Platform
 
-1. Create directory: `custom_components/ha_integration_domain/<platform>/`
+1. Create directory: `custom_components/shift_schedule/<platform>/`
 2. Implement `__init__.py` with `async_setup_entry()`
-3. Create entity classes inheriting from platform base + `IntegrationBlueprintEntity`
+3. Create entity classes inheriting from platform base + `ShiftScheduleEntity`
 4. Add platform to `PLATFORMS` in `__init__.py`
 
 ### Adding a New Service Action
@@ -263,14 +245,14 @@ place of the package.
 
 ### Modifying Data Structure
 
-1. Update coordinator data type in `coordinator.py`
-2. Adjust API client response parsing in `api/client.py`
+1. Update the model in `logic/`
+2. Keep `Shift.from_dict` able to read what is already stored
 3. Update entity property implementations to match new structure
 
 ## Testing Strategy
 
 - **Unit tests:** Test individual functions and classes in isolation
-- **Integration tests:** Test coordinator with mocked API
+- **Integration tests:** Test the loaded integration with frozen time
 - **Fixtures:** Shared test fixtures in `tests/conftest.py`
 
 Tests mirror the source structure under `tests/`.

@@ -1,236 +1,86 @@
 # Configuration Reference
 
-This document describes all configuration options and settings available in the Integration Blueprint custom integration.
+## Setup
 
-## Integration Configuration
+| Field    | Required | Description                                                     |
+| -------- | -------- | --------------------------------------------------------------- |
+| **Name** | Yes      | Whose schedule this is; it becomes the name of the calendar too |
 
-### Initial Setup Options
+Add the integration once per person. Each schedule has its own calendar, sensors, and shift types.
 
-These options are configured during initial setup via the Home Assistant UI.
+## Days in the plan
 
-#### Connection Settings
+Under **Settings** → **Devices & Services** → **Shift Schedule** → **Configure**, you choose how many days the
+`sensor.<name>_upcoming_shifts` sensor lists, including today: 1 to 60, 14 by default.
 
-| Option      | Type    | Required | Default | Description                                  |
-| ----------- | ------- | -------- | ------- | -------------------------------------------- |
-| **Host**    | string  | Yes      | -       | Hostname or IP address of the device/service |
-| **Port**    | integer | No       | 8080    | Connection port                              |
-| **API Key** | string  | Yes\*    | -       | Authentication key or token                  |
-| **Use SSL** | boolean | No       | false   | Enable HTTPS connection                      |
+Its `days` attribute has one item per shift, and one for each day without a shift. Each item has `date`, `shift` (name
+or times), `start`, and `end`; the last three are empty on a day without a shift. The attribute is not kept in the
+history.
 
-\*Required if the device/service requires authentication.
+## Shift types
 
-#### Update Settings
+Shift types are optional. Under **Settings** → **Devices & Services** → **Shift Schedule** → **Configure**, you give
+recurring times a short code:
 
-| Option   | Type   | Required | Default  | Description                                |
-| -------- | ------ | -------- | -------- | ------------------------------------------ |
-| **Name** | string | No       | "Device" | Friendly name for the integration instance |
+| Field     | Example | Description                                                         |
+| --------- | ------- | ------------------------------------------------------------------- |
+| **Code**  | `F`     | What you type; no spaces, commas, or semicolons                     |
+| **Name**  | `Früh`  | Shown in the calendar and the sensors                               |
+| **Start** | `06:00` |                                                                     |
+| **End**   | `14:00` | On the next day if it is not after the start, as with a night shift |
 
-### Options Flow (Reconfiguration)
-
-After initial setup, you can modify settings:
-
-1. Go to **Settings** → **Devices & Services**
-2. Find "Integration Blueprint"
-3. Click **Configure**
-4. Modify settings
-5. Click **Submit**
-
-**Available options:**
-
-- Filter replacement threshold: the remaining filter life, in percent, below which the filter replacement warning turns on
-- Name/identifier
-- Connection timeout
-- Additional features (device-specific)
-
-## Entity Configuration
-
-### Entity Customization
-
-Customize entities via the UI or `configuration.yaml`:
-
-#### Via Home Assistant UI
-
-1. Go to **Settings** → **Devices & Services** → **Entities**
-2. Find and click the entity
-3. Click the settings icon
-4. Modify:
-   - Entity ID
-   - Name
-   - Icon
-   - Device class (for applicable entities)
-   - Area assignment
-
-#### Via configuration.yaml
-
-```yaml
-homeassistant:
-  customize:
-    sensor.device_name_sensor:
-      friendly_name: "Custom Sensor Name"
-      icon: mdi:custom-icon
-      unit_of_measurement: "units"
-```
-
-### Disabling Entities
-
-If you don't need certain entities:
-
-1. Go to **Settings** → **Devices & Services** → **Entities**
-2. Find the entity
-3. Click it, then click **Settings** icon
-4. Toggle **Enable entity** off
-
-Disabled entities won't update or consume resources.
+Shifts you already entered keep their times when you change or remove a shift type.
 
 ## Actions
 
-The integration provides the following actions:
+### `shift_schedule.set_shifts`
 
-### `ha_integration_domain.refresh_data`
+| Parameter         | Required | Description                               |
+| ----------------- | -------- | ----------------------------------------- |
+| `config_entry_id` | Yes      | The schedule to change                    |
+| `shifts`          | Yes      | One entry per day                         |
+| `start_date`      | No       | The day of the first entry; default today |
 
-Fetch the current device state immediately instead of waiting for the next poll.
+Each entry is a time range (`06:00-14:00`, `6-14`), the code or name of a shift type, or `-` for a day without a shift.
+Separate entries with commas, semicolons, spaces, or line breaks. A name that contains spaces works only in the
+calendar; use the code here. Nothing between two commas is refused, so that no later shift moves to the wrong day.
 
-**Action data:**
+Spaces around the dash of a time range need times with minutes: `6:00 - 14:00`, but `6-14`. A range can end at `24:00`
+but not start there; use `00:00` on the next day. A shift that has no duration left because the clocks go forward is
+refused.
 
-| Parameter         | Type   | Required | Description                        |
-| ----------------- | ------ | -------- | ---------------------------------- |
-| `config_entry_id` | string | Yes      | The configuration entry to refresh |
+The action replaces every shift that starts on the entered days. If one entry is not understood, nothing is changed.
 
-The action returns `refreshed_at`, `success` and `value_count`, so an automation can react to
-whether the refresh actually produced data.
+### `shift_schedule.delete_shifts`
 
-**Example:**
+| Parameter         | Required | Description                                          |
+| ----------------- | -------- | ---------------------------------------------------- |
+| `config_entry_id` | Yes      | The schedule to change                               |
+| `start_date`      | Yes      | The first day to clear                               |
+| `end_date`        | No       | The last day to clear; default only the `start_date` |
 
-```yaml
-action: ha_integration_domain.refresh_data
-data:
-  config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
-```
+### `shift_schedule.get_shifts`
 
-### Using actions in automations
+| Parameter         | Required | Description                             |
+| ----------------- | -------- | --------------------------------------- |
+| `config_entry_id` | Yes      | The schedule to read                    |
+| `start_date`      | No       | The first day; default today            |
+| `days`            | No       | How many days, from 1 to 366; default 7 |
 
-```yaml
-automation:
-  - alias: "Refresh at sunset"
-    trigger:
-      - trigger: sun
-        event: sunset
-    action:
-      - action: ha_integration_domain.refresh_data
-        data:
-          config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
-```
+The response is a list `shifts`; each item has `date`, `name` (empty without a name), `start`, and `end`.
 
-## Advanced Configuration
+## Calendar
 
-### Multiple Instances
+- An event with times becomes one shift, and its title the name. Without a name, the calendar shows the times.
+- An all-day event needs times or a shift type as its title. Over several days, it becomes one shift per day.
+- Repeating events are refused.
 
-You can add multiple instances of this integration for different devices:
+## Diagnostic data
 
-1. Go to **Settings** → **Devices & Services**
-2. Click **+ Add Integration**
-3. Search for "Integration Blueprint"
-4. Configure with different connection details
-
-Each instance creates separate entities with unique entity IDs.
-
-### Network Configuration
-
-If the device is on a different network or behind a firewall:
-
-- Ensure ports are open (default: 8080)
-- Configure port forwarding if needed
-- Consider VPN for remote access
-- Some devices may require static IP addresses
-
-### Polling Behavior
-
-The integration polls the device at a fixed interval chosen to suit it; the interval is not configurable. To fetch
-the current state sooner, call the `refresh_data` action, or use Home Assistant's
-[polling options](https://www.home-assistant.io/common-tasks/general/#defining-a-custom-polling-interval) to disable
-polling and drive updates from an automation.
-
-## Diagnostic Data
-
-The integration provides diagnostic data for troubleshooting:
-
-1. Go to **Settings** → **Devices & Services**
-2. Find "Integration Blueprint"
-3. Click on the device
-4. Click **Download Diagnostics**
-
-Diagnostic data includes:
-
-- Connection status
-- Last update timestamp
-- API response data
-- Entity states
-- Error history
-
-**Privacy note:** Diagnostic data may contain sensitive information. Review before sharing.
-
-## Blueprints
-
-The integration works with Home Assistant Blueprints for reusable automations:
-
-### Example Blueprint
-
-```yaml
-blueprint:
-  name: Integration Blueprint Alert
-  description: Send notification when sensor exceeds threshold
-  domain: automation
-  input:
-    sensor_entity:
-      name: Sensor
-      selector:
-        entity:
-          domain: sensor
-          integration: ha_integration_domain
-    threshold:
-      name: Threshold
-      selector:
-        number:
-          min: 0
-          max: 100
-
-trigger:
-  - trigger: numeric_state
-    entity_id: !input sensor_entity
-    above: !input threshold
-
-action:
-  - action: notify.notify
-    data:
-      message: "Sensor exceeded threshold!"
-```
-
-## Configuration Examples
-
-See [EXAMPLES.md](./EXAMPLES.md) for complete automation and dashboard examples.
-
-## Troubleshooting Configuration
-
-### Config Entry Fails to Load
-
-If the integration fails to load after configuration:
-
-1. Check Home Assistant logs for errors
-2. Verify connection details are correct
-3. Test connectivity from Home Assistant to the device
-4. Try removing and re-adding the integration
-
-### Options Don't Save
-
-If configuration changes aren't persisted:
-
-1. Check for validation errors in the UI
-2. Ensure values are within allowed ranges
-3. Review logs for detailed error messages
-4. Try restarting Home Assistant
+**Download diagnostics** on the integration's page contains your shift types and the number of shifts. It does not
+contain the name of the schedule or when the shifts are.
 
 ## Related Documentation
 
 - [Getting Started](./GETTING_STARTED.md) - Installation and initial setup
 - [Examples](./EXAMPLES.md) - Automation and dashboard examples
-- [GitHub Issues](https://github.com/jpawlowski/ha-integration-blueprint/issues) - Report problems
