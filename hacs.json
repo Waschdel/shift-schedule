@@ -1,7 +1,7 @@
 {
-  "name": "Integration blueprint",
+  "name": "Shift Schedule",
   "zip_release": true,
-  "filename": "ha_integration_domain.zip",
+  "filename": "shift_schedule.zip",
   "hide_default_branch": true,
   "homeassistant": "2026.12.0"
 }
