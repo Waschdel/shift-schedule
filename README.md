@@ -129,7 +129,7 @@ data:
 Two cards ship with the integration, described in [`docs/user/EXAMPLES.md`](docs/user/EXAMPLES.md#dashboard):
 
 - **Shift week**: enter a start and an end for each day of a week, or mark the day as free.
-- **Shift list**: see the next days in a compact table.
+- **Shift list**: see the next days in a compact table, and tap a day to edit its week.
 
 ### In the calendar
 

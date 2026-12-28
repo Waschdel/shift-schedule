@@ -11,9 +11,12 @@ const TEXTS = {
   en: {
     add: "+ Shift",
     changedElsewhere: "Not saved, because the day was changed elsewhere in the meantime",
+    close: "Close",
     date: "Date",
     days: "Number of days",
     discard: "Discard",
+    edit: "Tap to edit",
+    editShifts: "Edit shifts",
     end: "End",
     entity: "Schedule",
     free: "Free",
@@ -34,6 +37,7 @@ const TEXTS = {
     thisWeek: "Go to this week",
     title: "Title",
     unavailable: "This schedule is not available.",
+    unsaved: "Unsaved changes",
     weekDescription: "Enter the shifts of a week, day by day.",
     weekName: "Shift week",
     weekday: "Weekday",
@@ -41,9 +45,12 @@ const TEXTS = {
   de: {
     add: "+ Schicht",
     changedElsewhere: "Nicht gespeichert, weil der Tag inzwischen anderswo geändert wurde",
+    close: "Schließen",
     date: "Datum",
     days: "Anzahl der Tage",
     discard: "Verwerfen",
+    edit: "Antippen zum Bearbeiten",
+    editShifts: "Schichten bearbeiten",
     end: "Ende",
     entity: "Schichtplan",
     free: "frei",
@@ -64,6 +71,7 @@ const TEXTS = {
     thisWeek: "Zu dieser Woche",
     title: "Titel",
     unavailable: "Dieser Schichtplan ist nicht verfügbar.",
+    unsaved: "Nicht gespeicherte Änderungen",
     weekDescription: "Die Schichten einer Woche Tag für Tag eintragen.",
     weekName: "Schichtwoche",
     weekday: "Wochentag",
@@ -86,6 +94,18 @@ const LIST_STYLES = `
   th { font-weight: normal; font-size: 0.85em; color: var(--secondary-text-color); }
   th, td { text-align: left; padding: 2px 8px; white-space: nowrap; }
   .today td:first-child { text-decoration: underline; }
+  .editable { cursor: pointer; }
+  .editable:focus-visible { outline: 2px solid var(--primary-color); }
+  .unsaved { margin-top: 8px; color: var(--primary-text-color); font-weight: bold; }
+  dialog {
+    box-sizing: border-box; width: min(480px, calc(100vw - 16px)); max-width: none;
+    max-height: calc(100dvh - 16px); padding: 0; overflow: auto; color: var(--primary-text-color);
+    background: var(--ha-card-background, var(--card-background-color)); border: none;
+    border-radius: var(--ha-card-border-radius, 12px); --ha-card-border-width: 0; --ha-card-box-shadow: none;
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 16px; font-size: 1.25em; }
+  .close { width: 40px; height: 40px; font-size: 24px; color: inherit; background: none; border: none; cursor: pointer; }
 `;
 
 const WEEK_STYLES = `
@@ -412,6 +432,14 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
     return runs;
   }
 
+  showWeekOf(day) {
+    this._showWeek(mondayOf(day));
+  }
+
+  get unsavedDays() {
+    return this._changes.size;
+  }
+
   async _save() {
     this._saving = true;
     this._clearErrors();
@@ -430,6 +458,9 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
     }
     this._saving = false;
     this._render();
+    this.dispatchEvent(
+      new CustomEvent("shifts-saved", { detail: { complete: !this._error && !this._changedElsewhere.size } }),
+    );
   }
 
   async _saveRun(config_entry_id, days) {
@@ -628,7 +659,10 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
 }
 
 class ShiftScheduleListCard extends ShiftScheduleCard {
-  static fields = [{ name: "days", selector: { number: { min: 1, max: MAX_LIST_DAYS, mode: "box" } } }];
+  static fields = [
+    { name: "days", selector: { number: { min: 1, max: MAX_LIST_DAYS, mode: "box" } } },
+    { name: "edit", default: true, selector: { boolean: {} } },
+  ];
   _rows = [];
 
   setConfig(config) {
@@ -637,6 +671,99 @@ class ShiftScheduleListCard extends ShiftScheduleCard {
       throw new Error(`Set 'days' to a whole number from 1 to ${MAX_LIST_DAYS}`);
     }
     super.setConfig(config);
+  }
+
+  set hass(hass) {
+    super.hass = hass;
+    if (this._editor?.isConnected) {
+      this._editor.hass = hass;
+    }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._closeEditor();
+  }
+
+  _configChanged(previous) {
+    if (previous.entity !== this._config.entity) {
+      this._closeEditor();
+      this._editor = undefined;
+    }
+  }
+
+  get _editable() {
+    return this._config.edit !== false && this._available && this._loaded;
+  }
+
+  _openEditor(day) {
+    if (!this._editable || this._dialog.open) {
+      return;
+    }
+    if (!this._editor) {
+      const editor = document.createElement(WEEK_CARD);
+      editor.setConfig({ entity: this._config.entity });
+      editor.addEventListener("shifts-saved", (event) => {
+        if (event.detail.complete && this._editor === editor) {
+          this._closeEditor();
+        }
+        this._render();
+      });
+      this._editor = editor;
+    }
+    const labels = texts(this._hass);
+    this._dialogTitle.textContent = this._config.title || labels.editShifts;
+    this._dialog.setAttribute("aria-label", labels.editShifts);
+    this._closeButton.setAttribute("aria-label", labels.close);
+    this._editor.hass = this._hass;
+    this._editor.showWeekOf(day);
+    this._dialog.append(this._editor);
+    this._dialog.showModal();
+  }
+
+  /** The editor outlives its dialog, so that closing it by mistake does not lose what was entered. */
+  _closeEditor() {
+    this._dialog?.close();
+    this._editor?.remove();
+    this._render();
+  }
+
+  _build() {
+    this._card = element("ha-card", {
+      onclick: (event) => this._openEditor(event.composedPath().find((node) => node.dataset?.day)?.dataset.day ?? this._today),
+      onkeydown: (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          this._openEditor(this._today);
+        }
+      },
+    });
+    this._content = document.createElement("div");
+    this._card.append(this._content);
+    this._dialogTitle = document.createElement("span");
+    this._closeButton = element("button", {
+      type: "button",
+      className: "close",
+      textContent: "×",
+      onclick: () => this._closeEditor(),
+    });
+    this._dialog = element(
+      "dialog",
+      {
+        onclose: () => this._dialog.open || this._closeEditor(),
+        onclick: (event) => {
+          if (event.target === this._dialog) {
+            this._closeEditor();
+          }
+        },
+      },
+      [element("div", { className: "bar" }, [this._dialogTitle, this._closeButton])],
+    );
+    this.attachShadow({ mode: "open" }).append(
+      element("style", { textContent: SHARED_STYLES + LIST_STYLES }),
+      this._card,
+      this._dialog,
+    );
   }
 
   getCardSize() {
@@ -666,13 +793,7 @@ class ShiftScheduleListCard extends ShiftScheduleCard {
       return;
     }
     if (!this._card) {
-      this._card = document.createElement("ha-card");
-      this._content = document.createElement("div");
-      this._card.append(this._content);
-      this.attachShadow({ mode: "open" }).append(
-        element("style", { textContent: SHARED_STYLES + LIST_STYLES }),
-        this._card,
-      );
+      this._build();
     }
     const labels = texts(this._hass);
     this._card.header = this._config.title;
@@ -681,6 +802,19 @@ class ShiftScheduleListCard extends ShiftScheduleCard {
       this._content.textContent = this._status;
     } else {
       this._content.replaceChildren(this._table(labels));
+    }
+    if (this._editor?.unsavedDays && !this._dialog.open) {
+      this._content.append(
+        element("div", { className: "unsaved", textContent: `${labels.unsaved}: ${this._editor.unsavedDays}` }),
+      );
+    }
+    this._card.classList.toggle("editable", this._editable);
+    if (this._editable) {
+      this._card.tabIndex = 0;
+      this._card.setAttribute("aria-label", labels.editShifts);
+    } else {
+      this._card.removeAttribute("tabindex");
+      this._card.removeAttribute("aria-label");
     }
   }
 
@@ -692,8 +826,8 @@ class ShiftScheduleListCard extends ShiftScheduleCard {
         { className },
         cells.map((textContent) => element(tag, { textContent })),
       );
-    const rows = this._rows.map(({ day, times }) =>
-      row(
+    const rows = this._rows.map(({ day, times }) => {
+      const tableRow = row(
         "td",
         [
           formatDay(day, language, { day: "2-digit", month: "2-digit" }),
@@ -704,8 +838,10 @@ class ShiftScheduleListCard extends ShiftScheduleCard {
         [times ? "shift" : "free", weekday(day) % 6 === 0 && "weekend", day === this._today && "today"]
           .filter(Boolean)
           .join(" "),
-      ),
-    );
+      );
+      tableRow.dataset.day = day;
+      return tableRow;
+    });
     return element("table", {}, [
       element("thead", {}, [row("th", [labels.date, labels.weekday, labels.start, labels.end])]),
       element("tbody", { className: "striped" }, rows),
