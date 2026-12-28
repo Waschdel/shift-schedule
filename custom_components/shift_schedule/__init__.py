@@ -13,6 +13,7 @@ import homeassistant.helpers.config_validation as cv
 from .const import DOMAIN
 from .coordinator import ShiftScheduleDataUpdateCoordinator, async_remove_stored_shifts
 from .data import ShiftScheduleData
+from .frontend import async_register_cards
 from .service_actions import async_setup_services
 
 if TYPE_CHECKING:
@@ -31,13 +32,14 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """
-    Register the service actions.
+    Register the service actions and the dashboard cards.
 
     Returns:
-        True once the actions are registered.
+        True once both are registered.
 
     """
     async_setup_services(hass)
+    await async_register_cards(hass)
     return True
 
 

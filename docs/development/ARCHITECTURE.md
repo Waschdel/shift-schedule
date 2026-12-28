@@ -17,6 +17,9 @@ custom_components/shift_schedule/
 ├── entity/                  # Base entity package
 │   ├── __init__.py          # Exports ShiftScheduleEntity
 │   └── base.py              # Base entity class implementation
+├── frontend/                # Dashboard cards
+│   ├── __init__.py          # Serves the cards and loads them on dashboards
+│   └── cards.js             # Week card for entering, list card for viewing; plain JavaScript, no build step
 ├── icons.json               # Entity and service action icons
 ├── manifest.json            # Integration metadata
 ├── services.yaml            # Service action definitions (legacy filename)
