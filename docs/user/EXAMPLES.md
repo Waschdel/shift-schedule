@@ -18,6 +18,7 @@ title: Shifts # optional; without it the card has no title
 - Each day is free or has a start and an end. **+ Shift** fills in the times you entered last.
 - Nothing is stored until you select **Save**, and only the days you changed are replaced. A changed day loses the name
   and notes its shift had.
+- If a day was changed elsewhere before you save it, the card keeps that change, shows it, and names the day.
 - The arrows change the week; the dates between them lead back to the current one.
 - A day with several shifts is shown but can only be edited in the calendar.
 

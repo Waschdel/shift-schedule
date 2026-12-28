@@ -4,11 +4,13 @@ const DOMAIN = "shift_schedule";
 const DAYS_PER_WEEK = 7;
 const DEFAULT_LIST_DAYS = 14;
 const MAX_LIST_DAYS = 60;
+const RETRY_MILLISECONDS = 10000;
 const FALLBACK_TIMES = { start: "08:00", end: "16:00" };
 
 const TEXTS = {
   en: {
     add: "+ Shift",
+    changedElsewhere: "Not saved, because the day was changed elsewhere in the meantime",
     date: "Date",
     days: "Number of days",
     discard: "Discard",
@@ -18,6 +20,7 @@ const TEXTS = {
     incomplete: "Enter start and end.",
     listDescription: "The next days at a glance, with start and end.",
     listName: "Shift list",
+    loadFailed: "The shifts could not be loaded.",
     loading: "Loading shifts…",
     makeFree: "Free",
     nextDay: "Ends the next day",
@@ -37,6 +40,7 @@ const TEXTS = {
   },
   de: {
     add: "+ Schicht",
+    changedElsewhere: "Nicht gespeichert, weil der Tag inzwischen anderswo geändert wurde",
     date: "Datum",
     days: "Anzahl der Tage",
     discard: "Verwerfen",
@@ -46,6 +50,7 @@ const TEXTS = {
     incomplete: "Beginn und Ende eingeben.",
     listDescription: "Die nächsten Tage auf einen Blick, mit Beginn und Ende.",
     listName: "Schichtliste",
+    loadFailed: "Die Schichten konnten nicht geladen werden.",
     loading: "Schichten werden geladen…",
     makeFree: "frei",
     nextDay: "Endet am nächsten Tag",
@@ -71,8 +76,7 @@ const SHARED_STYLES = `
   .free { color: var(--success-color, green); }
   .shift { color: var(--error-color, red); }
   .weekend { font-weight: bold; }
-  .error { color: var(--error-color, red); margin-top: 8px; }
-  [hidden] { display: none !important; }
+    [hidden] { display: none !important; }
 `;
 
 const LIST_STYLES = `
@@ -113,6 +117,7 @@ const WEEK_STYLES = `
   .value { grid-column: 2; grid-row: 1; }
   .toggle { grid-column: 3; grid-row: 1; }
   .hint { grid-column: 2 / -1; font-size: 0.85em; font-weight: normal; color: var(--secondary-text-color); }
+  .error { color: var(--error-color, red); margin-top: 8px; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
   .save { background: var(--primary-color); color: var(--text-primary-color); border-color: transparent; }
   @container (max-width: 440px) {
@@ -151,6 +156,12 @@ const shiftsOn = (day, events) =>
     .filter((event) => event.start.slice(0, 10) === day)
     .map((event) => ({ start: event.start.slice(11, 16), end: event.end.slice(11, 16) }));
 
+const sameShifts = (some, others) =>
+  some.length === others.length && some.every((times, index) => sameTimes(times, others[index]));
+
+const formatShortDay = (day, language) =>
+  `${formatDay(day, language, { weekday: "short" })} ${formatDay(day, language, { day: "2-digit", month: "2-digit" })}`;
+
 const element = (tag, properties = {}, children = []) => {
   const node = Object.assign(document.createElement(tag), properties);
   node.append(...children);
@@ -162,7 +173,7 @@ class ShiftScheduleCard extends HTMLElement {
   static fields = [];
   _loaded = false;
   _available = false;
-  _error = "";
+  _loadError = "";
   _subscription = 0;
 
   static getStubConfig(hass) {
@@ -233,7 +244,13 @@ class ShiftScheduleCard extends HTMLElement {
 
   _configChanged() {}
 
+  get _status() {
+    const labels = texts(this._hass);
+    return this._available ? this._loadError || labels.loading : labels.unavailable;
+  }
+
   _unsubscribe() {
+    clearTimeout(this._retry);
     this._subscription += 1;
     this._stop?.();
     this._stop = undefined;
@@ -247,17 +264,19 @@ class ShiftScheduleCard extends HTMLElement {
     const subscription = this._subscription;
     const days = this._days;
     this._loaded = false;
-    this._error = "";
     this._render();
     try {
       const stop = await this._hass.connection.subscribeMessage(
         ({ events }) => {
           if (subscription === this._subscription) {
             // Without a list the calendar could not be read; showing the days as free would invite overwriting them.
-            this._loaded = Boolean(events);
-            if (events) {
-              this._receive(days, events);
+            if (!events) {
+              this._loadFailed(texts(this._hass).loadFailed);
+              return;
             }
+            this._loaded = true;
+            this._loadError = "";
+            this._receive(days, events);
             this._render();
           }
         },
@@ -275,10 +294,17 @@ class ShiftScheduleCard extends HTMLElement {
       }
     } catch (error) {
       if (subscription === this._subscription) {
-        this._error = error.message;
-        this._render();
+        this._loadFailed(error.message);
       }
     }
+  }
+
+  _loadFailed(message) {
+    this._loaded = false;
+    this._loadError = message;
+    clearTimeout(this._retry);
+    this._retry = setTimeout(() => this._subscribe(), RETRY_MILLISECONDS);
+    this._render();
   }
 
 }
@@ -286,7 +312,9 @@ class ShiftScheduleCard extends HTMLElement {
 class ShiftScheduleWeekCard extends ShiftScheduleCard {
   _saved = new Map();
   _changes = new Map();
+  _changedElsewhere = new Set();
   _saving = false;
+  _error = "";
 
   getCardSize() {
     return 9;
@@ -306,30 +334,42 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
     if (previous.entity !== this._config.entity) {
       this._saved.clear();
       this._changes.clear();
+      this._clearErrors();
+      this._loadError = "";
+      this._lastTimes = undefined;
     }
   }
 
   _receive(days, events) {
     for (const day of days) {
-      this._saved.set(day, shiftsOn(day, events));
+      const shifts = shiftsOn(day, events);
       if (this._changes.has(day)) {
-        this._change(day, this._changes.get(day));
+        if (shifts.length < 2 && sameTimes(shifts[0], this._changes.get(day))) {
+          this._changes.delete(day);
+        } else if (!sameShifts(shifts, this._saved.get(day) ?? [])) {
+          this._changes.delete(day);
+          this._changedElsewhere.add(day);
+        }
       }
+      this._saved.set(day, shifts);
     }
   }
 
-  _change(day, times) {
-    const saved = this._saved.get(day) ?? [];
-    if (saved.length > 1 || sameTimes(saved[0] ?? null, times)) {
+  _clearErrors() {
+    this._error = "";
+    this._changedElsewhere.clear();
+  }
+
+  _edit(day, times) {
+    this._clearErrors();
+    if (times?.start && times.end) {
+      this._lastTimes = times;
+    }
+    if (sameTimes(this._saved.get(day)?.[0], times)) {
       this._changes.delete(day);
     } else {
       this._changes.set(day, times);
     }
-  }
-
-  _edit(day, times) {
-    this._error = "";
-    this._change(day, times);
     this._render();
   }
 
@@ -342,9 +382,8 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
   }
 
   _suggestedTimes() {
-    const entered = [...this._changes.values()].findLast((times) => times?.start && times.end);
-    if (entered) {
-      return { ...entered };
+    if (this._lastTimes) {
+      return { ...this._lastTimes };
     }
     try {
       return { ...FALLBACK_TIMES, ...JSON.parse(localStorage.getItem(this._storageKey)) };
@@ -355,14 +394,14 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
 
   _showWeek(monday) {
     this._monday = monday;
-    this._error = "";
+    this._clearErrors();
     this._subscribe();
   }
 
   /** Join neighbouring days, because one action call enters any number of days in a row. */
-  _changedRuns() {
+  _changedRuns(days = [...this._changes.keys()].sort()) {
     const runs = [];
-    for (const day of [...this._changes.keys()].sort()) {
+    for (const day of days.filter((changed) => this._changes.has(changed))) {
       const run = runs.at(-1);
       if (run && addDays(run.at(-1), 1) === day) {
         run.push(day);
@@ -375,38 +414,66 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
 
   async _save() {
     this._saving = true;
-    this._error = "";
+    this._clearErrors();
     this._render();
-    const suggestion = this._suggestedTimes();
     try {
       const { config_entry_id } = await this._hass.callWS({
         type: "config/entity_registry/get",
         entity_id: this._config.entity,
       });
       for (const run of this._changedRuns()) {
-        const entered = run.map((day) => [day, this._changes.get(day)]);
-        await this._hass.callService(
-          DOMAIN,
-          "set_shifts",
-          {
-            config_entry_id,
-            start_date: run[0],
-            shifts: entered.map(([, times]) => (times ? `${times.start}-${times.end}` : "-")).join(", "),
-          },
-          undefined,
-          false,
-        );
-        for (const [day, times] of entered) {
-          this._saved.set(day, times ? [times] : []);
-          this._changes.delete(day);
-        }
+        await this._saveRun(config_entry_id, run);
       }
-      localStorage.setItem(this._storageKey, JSON.stringify(suggestion));
+      this._rememberTimes();
     } catch (error) {
       this._error = `${texts(this._hass).saveFailed}: ${error.message}`;
     }
     this._saving = false;
     this._render();
+  }
+
+  async _saveRun(config_entry_id, days) {
+    // Weeks that are not shown get no updates, so read the days again before replacing them.
+    const { response } = await this._hass.callWS({
+      type: "call_service",
+      domain: DOMAIN,
+      service: "get_shifts",
+      service_data: { config_entry_id, start_date: days[0], days: days.length },
+      return_response: true,
+    });
+    this._receive(days, response.shifts);
+
+    // A day can drop out of the changes during each call, so what is left is worked out anew before the next one.
+    for (let [run] = this._changedRuns(days); run; [run] = this._changedRuns(days)) {
+      const entered = run.map((day) => [day, this._changes.get(day)]);
+      await this._hass.callService(
+        DOMAIN,
+        "set_shifts",
+        {
+          config_entry_id,
+          start_date: run[0],
+          shifts: entered.map(([, times]) => (times ? `${times.start}-${times.end}` : "-")).join(", "),
+        },
+        undefined,
+        false,
+      );
+      for (const [day, times] of entered) {
+        if (this._changes.delete(day)) {
+          this._saved.set(day, times ? [times] : []);
+        }
+      }
+    }
+  }
+
+  _rememberTimes() {
+    if (!this._lastTimes) {
+      return;
+    }
+    try {
+      localStorage.setItem(this._storageKey, JSON.stringify(this._lastTimes));
+    } catch {
+      // Without storage only the suggestion is lost; the shifts are saved.
+    }
   }
 
   _build() {
@@ -420,7 +487,7 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
       error: element("div", { className: "error", role: "alert" }),
       discard: button("discard", () => {
         this._changes.clear();
-        this._error = "";
+        this._clearErrors();
         this._render();
       }),
       save: button("save", () => this._save()),
@@ -495,12 +562,17 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
 
     const ready = this._available && this._loaded;
     parts.message.hidden = ready;
-    parts.message.textContent = this._available ? labels.loading : labels.unavailable;
+    parts.message.textContent = this._status;
     parts.days.hidden = !ready;
     parts.rows.forEach((row, index) => this._renderRow(row, week[index], labels, language));
 
-    parts.error.hidden = !this._error;
-    parts.error.textContent = this._error;
+    const changedElsewhere = [...this._changedElsewhere].sort().map((day) => formatShortDay(day, language));
+    const errors = changedElsewhere.length ? [`${labels.changedElsewhere}: ${changedElsewhere.join(", ")}`] : [];
+    if (this._error) {
+      errors.push(this._error);
+    }
+    parts.error.hidden = !errors.length;
+    parts.error.textContent = errors.join(" ");
     const changes = [...this._changes.values()];
     parts.actions.hidden = !this._available;
     parts.discard.hidden = !changes.length;
@@ -515,7 +587,7 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
     const saved = this._saved.get(day) ?? [];
     const several = saved.length > 1;
     const times = this._current(day);
-    const date = `${formatDay(day, language, { weekday: "short" })} ${formatDay(day, language, { day: "2-digit", month: "2-digit" })}`;
+    const date = formatShortDay(day, language);
     const incomplete = times && !(times.start && times.end);
 
     row.root.classList.toggle("free", !times);
@@ -605,10 +677,8 @@ class ShiftScheduleListCard extends ShiftScheduleCard {
     const labels = texts(this._hass);
     this._card.header = this._config.title;
     this._content.className = this._config.title ? "content" : "content untitled";
-    if (this._error) {
-      this._content.replaceChildren(element("div", { className: "error", textContent: this._error }));
-    } else if (!this._available || !this._loaded) {
-      this._content.textContent = this._available ? labels.loading : labels.unavailable;
+    if (!this._available || !this._loaded) {
+      this._content.textContent = this._status;
     } else {
       this._content.replaceChildren(this._table(labels));
     }
