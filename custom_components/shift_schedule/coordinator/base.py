@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from custom_components.shift_schedule.const import CONF_DAYS_AHEAD, CONF_SHIFT_TYPES, DEFAULT_DAYS_AHEAD, DOMAIN, LOGGER
 from custom_components.shift_schedule.logic import (
+    EmptyEntryError,
     PlanError,
     Schedule,
     Shift,
@@ -48,6 +49,12 @@ async def async_remove_stored_shifts(hass: HomeAssistant, entry_id: str) -> None
 
 
 def _invalid_shift(exception: PlanError) -> ServiceValidationError:
+    if isinstance(exception, EmptyEntryError):
+        return ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="empty_entry",
+            translation_placeholders={"position": str(exception.position)},
+        )
     return ServiceValidationError(
         translation_domain=DOMAIN,
         translation_key="invalid_shift",
@@ -108,7 +115,22 @@ class ShiftScheduleDataUpdateCoordinator(DataUpdateCoordinator[Schedule]):
         self.async_set_updated_data(self._evaluate())
 
     async def _async_save(self, shifts: Iterable[Shift]) -> None:
-        self._shifts = tuple(shifts)
+        """
+        Store the shifts and hand them to the entities.
+
+        Raises:
+            ServiceValidationError: If the clocks going forward leave a shift without any duration.
+
+        """
+        shifts = tuple(shifts)
+        for shift in shifts:
+            if shift.end <= shift.start:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="skipped_by_clock_change",
+                    translation_placeholders={"date": shift.day(dt_util.get_default_time_zone()).isoformat()},
+                )
+        self._shifts = shifts
         self.async_set_updated_data(self._evaluate())
         await self._store.async_save({"shifts": [shift.as_dict() for shift in self.data.shifts]})
 
@@ -125,7 +147,7 @@ class ShiftScheduleDataUpdateCoordinator(DataUpdateCoordinator[Schedule]):
             The shifts that were entered.
 
         Raises:
-            ServiceValidationError: If the plan is empty or an entry is not understood.
+            ServiceValidationError: If the plan or an entry is empty, or an entry is not understood.
 
         """
         try:

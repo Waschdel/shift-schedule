@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.shift_schedule.logic import (
+    EmptyEntryError,
     PlanError,
     ShiftTimes,
     ShiftType,
@@ -32,6 +33,7 @@ NIGHT = ShiftTimes(start=time(22), end=time(6))
         pytest.param("6-14\n22\u20136\n", [DAY, NIGHT], id="short times and en dash"),
         pytest.param("14:00-24:00", [ShiftTimes(start=time(14), end=time(0))], id="24:00"),
         pytest.param("f früh 22:00-06:00", [EARLY.times, EARLY.times, NIGHT], id="types and times mixed"),
+        pytest.param("F, -,\nF,", [EARLY.times, None, EARLY.times], id="comma at the end of a line"),
         pytest.param(" ", [], id="empty"),
     ],
 )
@@ -40,7 +42,7 @@ def test_parse_plan(text: str, expected: list[ShiftTimes | None]) -> None:
     assert parse_plan(text, [EARLY]) == expected
 
 
-@pytest.mark.parametrize("entry", ["X", "25:00-26:00", "06:60-14:00", "06:00", "06:00-14:00h"])
+@pytest.mark.parametrize("entry", ["X", "25:00-26:00", "06:60-14:00", "06:00", "06:00-14:00h", "24:00-06:00"])
 def test_parse_plan_names_the_bad_entry(entry: str) -> None:
     """An entry that is not understood is reported as typed."""
     with pytest.raises(PlanError) as err:
@@ -48,9 +50,43 @@ def test_parse_plan_names_the_bad_entry(entry: str) -> None:
     assert err.value.entry == entry
 
 
+@pytest.mark.parametrize("text", ["F,,F", "F, , F", "F;\n;F", "F,,"])
+def test_empty_entry_is_refused(text: str) -> None:
+    """A blank day is reported, because skipping it would move the later shifts."""
+    with pytest.raises(EmptyEntryError) as err:
+        parse_plan(text, [EARLY])
+    assert err.value.position == 2
+
+
+@pytest.mark.parametrize("text", ["1 - 2", "1\n-\n2"])
+def test_numeric_codes_around_a_free_day(text: str) -> None:
+    """Numeric codes with a spaced dash between them are not a time range."""
+    first = ShiftType(code="1", name="Früh", start=time(6), end=time(14))
+    second = ShiftType(code="2", name="Spät", start=time(14), end=time(22))
+
+    assert parse_plan(text, [first, second]) == [first.times, None, second.times]
+
+
+def test_shift_type_time_without_leading_zero() -> None:
+    """The time selector lets such a time through, so it must not stop the schedule from loading."""
+    shift_type = ShiftType.from_dict({"code": "F", "name": "Früh", "start": "6:00", "end": "14:00:00"})
+
+    assert (shift_type.start, shift_type.end) == (time(6), time(14))
+
+
 @pytest.mark.parametrize(
     ("code", "valid"),
-    [("F", True), ("N1", True), ("", False), ("A B", False), ("A,B", False), ("-", False), ("6-14", False)],
+    [
+        ("F", True),
+        ("N1", True),
+        ("1", True),
+        ("6:00", False),
+        ("", False),
+        ("A B", False),
+        ("A,B", False),
+        ("-", False),
+        ("6-14", False),
+    ],
 )
 def test_code_must_be_typeable(code: str, valid: bool) -> None:
     """A code the plan parser would read as something else is refused."""

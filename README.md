@@ -12,7 +12,6 @@
 <!--
 Uncomment and customize these badges if you want to use them:
 
-[![BuyMeCoffee][buymecoffeebadge]][buymecoffee]
 [![Discord][discord-shield]][discord]
 -->
 
@@ -62,7 +61,7 @@ In the Marketplace, open this repository and select **Download**. It loads right
 
 Click the button below to open this repository in the Marketplace:
 
-[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=shift-schedule&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Waschdel&repository=shift-schedule&category=integration)
 
 An installation made through HACS earlier carries over to the Marketplace on its own.
 
@@ -121,7 +120,7 @@ data:
 ```
 
 - An entry is a time range (`06:00-14:00` or `6-14`), the code or name of a shift type, or `-` for a day without a shift.
-- Separate entries with commas, spaces, or line breaks.
+- Separate entries with commas, spaces, or line breaks. A day left empty between two commas is refused; use `-`.
 - An end that is not after the start is on the next day.
 - The action replaces the shifts that start on the entered days. Other days stay as they are.
 
@@ -334,11 +333,9 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 [maintenance-shield]: https://img.shields.io/badge/maintainer-%40Waschdel-blue.svg?style=for-the-badge
 [releases-shield]: https://img.shields.io/github/release/Waschdel/shift-schedule.svg?style=for-the-badge
 [releases]: https://github.com/Waschdel/shift-schedule/releases
-[user_profile]: https://github.com/jpawlowski
+[user_profile]: https://github.com/Waschdel
 
 <!-- Optional badge definitions - uncomment if needed:
-[buymecoffee]: https://www.buymeacoffee.com/jpawlowski
-[buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
 [discord]: https://discord.gg/Qa5fW2R
 [discord-shield]: https://img.shields.io/discord/330944238910963714.svg?style=for-the-badge
 -->

@@ -99,6 +99,11 @@ async def test_all_day_event_takes_times_from_its_title(
             "Repeating events",
             id="repeating",
         ),
+        pytest.param(
+            {"summary": "02:30-03:15", "dtstart": "2027-03-28", "dtend": "2027-03-29"},
+            "clocks go forward",
+            id="skipped by the clock change",
+        ),
     ],
 )
 async def test_unsupported_events_are_refused(

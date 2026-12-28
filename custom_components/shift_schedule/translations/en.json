@@ -35,8 +35,8 @@
     },
     "error": {
       "duplicate_shift_type": "Each code and each name can be used only once.",
-      "invalid_code": "A code must not be empty, contain spaces, commas, or semicolons, or look like a time range or a dash.",
-      "invalid_name": "A name must not be empty or look like a time range or a dash."
+      "invalid_code": "A code must not be empty, contain spaces, commas, or semicolons, or look like a time, a time range, or a dash.",
+      "invalid_name": "A name must not be empty or look like a time, a time range, or a dash."
     }
   },
   "selector": {
@@ -63,6 +63,9 @@
     "all_day_without_times": {
       "message": "An all-day event needs a title with the times of the shift, like 06:00-14:00, or the code or name of a shift type."
     },
+    "empty_entry": {
+      "message": "Entry {position} is empty. Use a dash for a day without a shift."
+    },
     "empty_plan": {
       "message": "Enter at least one day."
     },
@@ -77,6 +80,9 @@
     },
     "shift_not_found": {
       "message": "This shift no longer exists."
+    },
+    "skipped_by_clock_change": {
+      "message": "The shift on {date} would end before it starts, because the clocks go forward then. Enter times outside the skipped hour."
     }
   },
   "entity": {

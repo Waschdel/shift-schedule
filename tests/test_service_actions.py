@@ -61,6 +61,8 @@ async def test_delete_shifts(hass: HomeAssistant, init_integration: MockConfigEn
     [
         ("set_shifts", {"shifts": "6-14 X"}, "invalid_shift"),
         ("set_shifts", {"shifts": " "}, "empty_plan"),
+        ("set_shifts", {"shifts": "6-14,,6-14"}, "empty_entry"),
+        ("set_shifts", {"start_date": "2027-03-28", "shifts": "02:30-03:15"}, "skipped_by_clock_change"),
         ("delete_shifts", {"start_date": MONDAY, "end_date": "2027-01-03"}, "end_before_start"),
     ],
 )

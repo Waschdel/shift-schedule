@@ -35,8 +35,8 @@
     },
     "error": {
       "duplicate_shift_type": "Jedes Kürzel und jeder Name darf nur einmal vorkommen.",
-      "invalid_code": "Ein Kürzel darf nicht leer sein, keine Leerzeichen, Kommas oder Semikolons enthalten und nicht wie eine Zeitspanne oder ein Strich aussehen.",
-      "invalid_name": "Ein Name darf nicht leer sein und nicht wie eine Zeitspanne oder ein Strich aussehen."
+      "invalid_code": "Ein Kürzel darf nicht leer sein, keine Leerzeichen, Kommas oder Semikolons enthalten und nicht wie eine Uhrzeit, eine Zeitspanne oder ein Strich aussehen.",
+      "invalid_name": "Ein Name darf nicht leer sein und nicht wie eine Uhrzeit, eine Zeitspanne oder ein Strich aussehen."
     }
   },
   "selector": {
@@ -63,6 +63,9 @@
     "all_day_without_times": {
       "message": "Ein ganztägiger Termin braucht als Titel die Zeiten der Schicht, zum Beispiel 06:00-14:00, oder das Kürzel oder den Namen einer Schichtart."
     },
+    "empty_entry": {
+      "message": "Eintrag {position} ist leer. Verwende einen Strich für einen Tag ohne Schicht."
+    },
     "empty_plan": {
       "message": "Gib mindestens einen Tag ein."
     },
@@ -77,6 +80,9 @@
     },
     "shift_not_found": {
       "message": "Diese Schicht gibt es nicht mehr."
+    },
+    "skipped_by_clock_change": {
+      "message": "Die Schicht am {date} würde enden, bevor sie beginnt, weil dann die Uhr vorgestellt wird. Gib Zeiten außerhalb der übersprungenen Stunde ein."
     }
   },
   "entity": {

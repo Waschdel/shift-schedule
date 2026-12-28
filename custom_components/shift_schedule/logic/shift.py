@@ -54,6 +54,12 @@ class Shift:
         )
 
 
+def _parse_configured_time(text: str) -> time:
+    """Parse a time as leniently as Home Assistant's time selector, which also lets `6:00` through."""
+    hour, minute, *seconds = (int(part) for part in text.split(":"))
+    return time(hour, minute, seconds[0] if seconds else 0)
+
+
 @dataclass(frozen=True, kw_only=True)
 class ShiftTimes:
     """The local start and end time of a shift, not yet tied to a day."""
@@ -63,7 +69,11 @@ class ShiftTimes:
     name: str | None = None
 
     def on(self, day: date, tz: tzinfo) -> Shift:
-        """Return the shift starting on a day; an end that is not after the start falls on the next day."""
+        """
+        Return the shift starting on a day; an end that is not after the start falls on the next day.
+
+        A start in the hour skipped when the clocks go forward can come out later than the end.
+        """
         end_day = day if self.end > self.start else day + timedelta(days=1)
         return Shift(
             start=datetime.combine(day, self.start, tz).astimezone(UTC),
@@ -96,6 +106,6 @@ class ShiftType:
         return cls(
             code=data["code"].strip(),
             name=data["name"].strip(),
-            start=time.fromisoformat(data["start"]),
-            end=time.fromisoformat(data["end"]),
+            start=_parse_configured_time(data["start"]),
+            end=_parse_configured_time(data["end"]),
         )

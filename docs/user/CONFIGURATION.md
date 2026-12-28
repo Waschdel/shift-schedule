@@ -43,7 +43,11 @@ Shifts you already entered keep their times when you change or remove a shift ty
 
 Each entry is a time range (`06:00-14:00`, `6-14`), the code or name of a shift type, or `-` for a day without a shift.
 Separate entries with commas, semicolons, spaces, or line breaks. A name that contains spaces works only in the
-calendar; use the code here.
+calendar; use the code here. Nothing between two commas is refused, so that no later shift moves to the wrong day.
+
+Spaces around the dash of a time range need times with minutes: `6:00 - 14:00`, but `6-14`. A range can end at `24:00`
+but not start there; use `00:00` on the next day. A shift that has no duration left because the clocks go forward is
+refused.
 
 The action replaces every shift that starts on the entered days. If one entry is not understood, nothing is changed.
 
