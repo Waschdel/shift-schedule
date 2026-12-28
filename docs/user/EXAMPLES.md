@@ -4,6 +4,37 @@ The examples use a schedule named "Alex". Replace the entity IDs and the `config
 
 ## Dashboard
 
+### Enter the shifts of a week
+
+The card ships with the integration. In the dashboard, select **Add card** → **Shift week** and pick the schedule, or
+use YAML:
+
+```yaml
+type: custom:shift-schedule-week-card
+entity: calendar.alex
+title: Shifts # optional; without it the card has no title
+```
+
+- Each day is free or has a start and an end. **+ Shift** fills in the times you entered last.
+- Nothing is stored until you select **Save**, and only the days you changed are replaced. A changed day loses the name
+  and notes its shift had.
+- The arrows change the week; the dates between them lead back to the current one.
+- A day with several shifts is shown but can only be edited in the calendar.
+
+If the card is missing after an installation or update, restart Home Assistant and reload the browser page.
+
+### The next days at a glance
+
+The compact **Shift list** card also ships with the integration. It shows date, weekday, start, and end, with shifts in
+red, free days in green, and weekends in bold:
+
+```yaml
+type: custom:shift-schedule-list-card
+entity: calendar.alex
+days: 14 # optional, from 1 to 60
+title: Shifts # optional; without it the card has no title
+```
+
 ### The next days as a list
 
 ```yaml

@@ -124,6 +124,13 @@ data:
 - An end that is not after the start is on the next day.
 - The action replaces the shifts that start on the entered days. Other days stay as they are.
 
+### On a dashboard
+
+Two cards ship with the integration, described in [`docs/user/EXAMPLES.md`](docs/user/EXAMPLES.md#dashboard):
+
+- **Shift week**: enter a start and an end for each day of a week, or mark the day as free.
+- **Shift list**: see the next days in a compact table.
+
 ### In the calendar
 
 - **With times**: Create an event from the start to the end of the shift. The title becomes the name of the shift.
