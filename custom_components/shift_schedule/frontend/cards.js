@@ -84,6 +84,7 @@ const SHARED_STYLES = `
   .free { color: var(--success-color, green); }
   .shift { color: var(--error-color, red); }
   .weekend { font-weight: bold; }
+  .error { color: var(--error-color, red); margin-top: 8px; }
     [hidden] { display: none !important; }
 `;
 
@@ -105,6 +106,7 @@ const LIST_STYLES = `
   }
   dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
   .bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 16px; font-size: 1.25em; }
+  .close:disabled { opacity: 0.5; cursor: default; }
   .close { width: 40px; height: 40px; font-size: 24px; color: inherit; background: none; border: none; cursor: pointer; }
 `;
 
@@ -137,7 +139,6 @@ const WEEK_STYLES = `
   .value { grid-column: 2; grid-row: 1; }
   .toggle { grid-column: 3; grid-row: 1; }
   .hint { grid-column: 2 / -1; font-size: 0.85em; font-weight: normal; color: var(--secondary-text-color); }
-  .error { color: var(--error-color, red); margin-top: 8px; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
   .save { background: var(--primary-color); color: var(--text-primary-color); border-color: transparent; }
   @container (max-width: 440px) {
@@ -432,8 +433,26 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
     return runs;
   }
 
+  /** Unlike the week buttons, this keeps the errors: a save may have failed while the editor was closed. */
   showWeekOf(day) {
-    this._showWeek(mondayOf(day));
+    this._monday = mondayOf(day);
+    this._subscribe();
+  }
+
+  get saving() {
+    return this._saving;
+  }
+
+  get problem() {
+    const labels = texts(this._hass);
+    const language = this._hass?.locale?.language ?? "en";
+    const days = [...this._changedElsewhere].sort().map((day) => formatShortDay(day, language));
+    return [days.length && `${labels.changedElsewhere}: ${days.join(", ")}`, this._error].filter(Boolean).join(" ");
+  }
+
+  dismissProblem() {
+    this._clearErrors();
+    this._render();
   }
 
   get unsavedDays() {
@@ -444,6 +463,7 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
     this._saving = true;
     this._clearErrors();
     this._render();
+    this.dispatchEvent(new CustomEvent("shifts-saving"));
     try {
       const { config_entry_id } = await this._hass.callWS({
         type: "config/entity_registry/get",
@@ -458,9 +478,7 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
     }
     this._saving = false;
     this._render();
-    this.dispatchEvent(
-      new CustomEvent("shifts-saved", { detail: { complete: !this._error && !this._changedElsewhere.size } }),
-    );
+    this.dispatchEvent(new CustomEvent("shifts-saved"));
   }
 
   async _saveRun(config_entry_id, days) {
@@ -597,13 +615,9 @@ class ShiftScheduleWeekCard extends ShiftScheduleCard {
     parts.days.hidden = !ready;
     parts.rows.forEach((row, index) => this._renderRow(row, week[index], labels, language));
 
-    const changedElsewhere = [...this._changedElsewhere].sort().map((day) => formatShortDay(day, language));
-    const errors = changedElsewhere.length ? [`${labels.changedElsewhere}: ${changedElsewhere.join(", ")}`] : [];
-    if (this._error) {
-      errors.push(this._error);
-    }
-    parts.error.hidden = !errors.length;
-    parts.error.textContent = errors.join(" ");
+    const { problem } = this;
+    parts.error.hidden = !problem;
+    parts.error.textContent = problem;
     const changes = [...this._changes.values()];
     parts.actions.hidden = !this._available;
     parts.discard.hidden = !changes.length;
@@ -703,8 +717,9 @@ class ShiftScheduleListCard extends ShiftScheduleCard {
     if (!this._editor) {
       const editor = document.createElement(WEEK_CARD);
       editor.setConfig({ entity: this._config.entity });
-      editor.addEventListener("shifts-saved", (event) => {
-        if (event.detail.complete && this._editor === editor) {
+      editor.addEventListener("shifts-saving", () => this._render());
+      editor.addEventListener("shifts-saved", () => {
+        if (!editor.problem && this._editor === editor) {
           this._closeEditor();
         }
         this._render();
@@ -719,6 +734,16 @@ class ShiftScheduleListCard extends ShiftScheduleCard {
     this._editor.showWeekOf(day);
     this._dialog.append(this._editor);
     this._dialog.showModal();
+    this._render();
+  }
+
+  /** Closing waits for a running save, so that its outcome is seen; what the open dialog showed needs no repeating. */
+  _dismissEditor() {
+    if (this._editor.saving) {
+      return;
+    }
+    this._editor.dismissProblem();
+    this._closeEditor();
   }
 
   /** The editor outlives its dialog, so that closing it by mistake does not lose what was entered. */
@@ -745,15 +770,20 @@ class ShiftScheduleListCard extends ShiftScheduleCard {
       type: "button",
       className: "close",
       textContent: "×",
-      onclick: () => this._closeEditor(),
+      onclick: () => this._dismissEditor(),
     });
     this._dialog = element(
       "dialog",
       {
+        // The browser may close the dialog without asking, so this keeps the errors for the list to show.
         onclose: () => this._dialog.open || this._closeEditor(),
+        oncancel: (event) => {
+          event.preventDefault();
+          this._dismissEditor();
+        },
         onclick: (event) => {
           if (event.target === this._dialog) {
-            this._closeEditor();
+            this._dismissEditor();
           }
         },
       },
@@ -803,10 +833,17 @@ class ShiftScheduleListCard extends ShiftScheduleCard {
     } else {
       this._content.replaceChildren(this._table(labels));
     }
-    if (this._editor?.unsavedDays && !this._dialog.open) {
-      this._content.append(
-        element("div", { className: "unsaved", textContent: `${labels.unsaved}: ${this._editor.unsavedDays}` }),
-      );
+    this._closeButton.disabled = Boolean(this._editor?.saving);
+    if (this._editor && !this._dialog.open) {
+      const { problem, unsavedDays } = this._editor;
+      if (problem) {
+        this._content.append(element("div", { className: "error", role: "alert", textContent: problem }));
+      }
+      if (unsavedDays) {
+        this._content.append(
+          element("div", { className: "unsaved", textContent: `${labels.unsaved}: ${unsavedDays}` }),
+        );
+      }
     }
     this._card.classList.toggle("editable", this._editable);
     if (this._editable) {
