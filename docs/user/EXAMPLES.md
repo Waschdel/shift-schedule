@@ -33,8 +33,13 @@ red, free days in green, and weekends in bold:
 type: custom:shift-schedule-list-card
 entity: calendar.alex
 days: 14 # optional, from 1 to 60
+edit: true # optional; false turns off editing
 title: Shifts # optional; without it the card has no title
 ```
+
+Tap a day to open its week in a popup, where you edit it as in the **Shift week** card. The popup closes once everything
+is saved. If you close it before saving, your changes are kept until you reload the page, and the card shows how many
+days are unsaved.
 
 ### The next days as a list
 
